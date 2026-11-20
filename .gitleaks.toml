@@ -1,0 +1,9 @@
+# gitleaks config: default rules + an allowlist for the obviously fake values used by the unit tests
+# ("tok_<id>_abcdefgh" fake Discord tokens, the placeholder Discord ID 123456789012345678).
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fake test fixtures (exact values only)"
+regexTarget = "secret"
+regexes = ['''^tok_\d+_abcdefgh$''', '''^123456789012345678$''']

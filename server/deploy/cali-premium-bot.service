@@ -1,0 +1,31 @@
+# /etc/systemd/system/cali-premium-bot.service
+[Unit]
+Description=RGF21 Premium bot (Discord + Stripe webhook)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=calibot
+Group=calibot
+WorkingDirectory=/opt/cali-premium-bot
+# Settings are read from /opt/cali-premium-bot/.env by the app itself (dotenv).
+Environment=NODE_ENV=production
+# Prefer IPv4 for outbound connections (Discord/Stripe APIs): fixes slow first connections over a broken IPv6 route.
+Environment=NODE_OPTIONS=--dns-result-order=ipv4first
+ExecStart=/usr/bin/node src/index.js
+Restart=always
+RestartSec=5
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/cali-premium-bot/data
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target

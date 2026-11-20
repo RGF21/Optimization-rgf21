@@ -1,0 +1,15 @@
+Copyright (c) 2026 Rafael Gonçalves Fernandes. All rights reserved.
+
+This repository is published for portfolio, educational and evaluation purposes only (for example review by
+teachers, a BTS jury or potential employers). Viewing and reading the source code is permitted.
+
+No license is granted to copy, modify, distribute, sublicense, sell, host or use this software or any part of it,
+in source or binary form, without prior written permission from the copyright holder.
+
+"RGF21" and the RGF21 logo are the names and marks of the author's product.
+
+Third-party components keep their own licenses: the fonts in server/site/assets are under the SIL Open Font
+License 1.1 (see server/site/assets/fonts-LICENSE-OFL.txt), and npm dependencies listed in
+server/package.json are under their respective licenses.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.

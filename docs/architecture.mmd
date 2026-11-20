@@ -1,0 +1,38 @@
+flowchart TB
+  subgraph PC["User's Windows PC"]
+    EXE["RGF21.exe<br/>launcher + auto-updater<br/>(C#, .NET Framework 4.8)"]
+    APP["RGF21 app<br/>PowerShell 5.1 + WPF (.cmd)"]
+    EXE -- "checks SHA-256 + RSA signature,<br/>then starts" --> APP
+  end
+
+  DNS["Cloudflare DNS (DNS only, no proxy)<br/>rgf21.com, www, bot.rgf21.com → A records → VPS"]
+
+  subgraph VPS["Contabo VPS · Ubuntu 24.04 · ufw allows 22 / 80 / 443"]
+    NGX["nginx<br/>HTTPS (Let's Encrypt, certbot)<br/>HSTS · rate limit · static assets"]
+    subgraph NODE["Node.js 22 · one systemd service (user calibot, sandboxed)"]
+      SITE["Website<br/>Express 5 · Discord OAuth2 · account page"]
+      API["App API<br/>/api/premium/verify · /pack · /undo<br/>/api/free/pack · /api/version"]
+      WH["Stripe webhook<br/>signature check · idempotent"]
+      BOT["Discord bot (discord.js 14)<br/>roles · tickets · vouches · referrals<br/>anti-nuke · X feed"]
+      JOBS["Background jobs<br/>hourly expiry sweep · daily #updates digest<br/>#sales queue"]
+    end
+    DB[("SQLite (better-sqlite3, WAL)<br/>users · payments · events · tickets<br/>referrals · pack_fetches")]
+    SEC["Private, never in git<br/>.env · signing keys · content packs"]
+  end
+
+  STRIPE["Stripe<br/>Checkout · Billing portal"]
+  DISCORD["Discord API<br/>OAuth2 · Gateway · REST"]
+  X["X API / FxTwitter"]
+
+  APP -. "DNS lookup" .-> DNS
+  APP -- "HTTPS (JSON)" --> NGX
+  EXE -- "HTTPS: version + signed releases" --> NGX
+  NGX -- "reverse proxy → 127.0.0.1:3000" --> NODE
+  SITE -- "create Checkout session" --> STRIPE
+  STRIPE -- "signed webhook events" --> NGX
+  SITE -- "OAuth2 code → token" --> DISCORD
+  API -- "users/@me (who owns this token?)" --> DISCORD
+  BOT <--> DISCORD
+  BOT -- "poll every 3 min" --> X
+  NODE --> DB
+  NODE --> SEC

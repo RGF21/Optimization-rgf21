@@ -1,0 +1,22 @@
+[
+  {
+    "Id": "example-show-file-extensions",
+    "Cat": "System",
+    "Name": "Show file extensions (example)",
+    "Level": "Safe",
+    "Rec": false,
+    "Desc": "EXAMPLE ONLY. The real Premium pack is private and lives only on the server.",
+    "Reg": [{ "P": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "N": "HideFileExt", "T": "DWord", "On": 0, "Off": 1 }]
+  },
+  {
+    "Id": "example-action",
+    "Cat": "Tools",
+    "Name": "Example code tweak",
+    "Level": "Safe",
+    "Rec": false,
+    "Desc": "EXAMPLE ONLY. Shows the Detect / Apply / Revert shape of a code tweak.",
+    "Detect": { "$ps": "Test-ExampleState" },
+    "Apply": { "$ps": "Set-ExampleState $true" },
+    "Revert": { "$ps": "Set-ExampleState $false" }
+  }
+]
