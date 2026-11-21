@@ -75,3 +75,12 @@ also works.
 ## Off switches
 - Server: `BUG_REPORTS=off` in .env, then restart. The endpoint answers 404 and no posts are made.
 - Tuning: `BUG_RATE_PER_IP`, `BUG_RATE_GLOBAL`, `BUG_POSTS_PER_HOUR`, `BUGS_CHANNEL` (channel id override).
+
+## Fixed bugs log
+
+| Fingerprint | Reported | Bug | Root cause | Fix | Fixed in |
+| --- | --- | --- | --- | --- | --- |
+| `032b4609` | 2026-11-21, app 4.4.0, Windows 26300 | Premium "Ansel off" failed: `Couldn't change the setting (NVAPI_NOT_SUPPORTED)` | NVIDIA drivers since ~457 lock "Enable Ansel" (`0x1075D972`) in the global driver profile; the tweak wrote it there | Premium pack only (no app release): the tweak now sets Ansel in each installed game's own NVIDIA profile; `Set-NvSetting` writes game by game, skips and remembers profiles the driver locks (`%LOCALAPPDATA%\cali tweaks\nv-locked.json`, retried on every apply); if every profile is locked the switch shows as unavailable with a plain message instead of failing | Premium pack, 2026-11-21 17:44 CET (marked `--in 4.4.1`) |
+
+Pack-only fixes have no app version: mark them fixed in the current app version so a repeat from an
+up-to-date app is flagged as a regression, while old sessions that still hold the previous pack are not.
