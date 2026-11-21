@@ -1,4 +1,7 @@
 // Auto-posts to the read-only #updates channel (aliases: changelog, releases).
+// Public posts are short and plain for gamers: a title like "RGF21 4.4.1 is out",
+// at most 5 short bullets (no jargon, hashes, or internal detail), then
+// "Update: open RGF21, it updates itself."
 //  - App releases (scripts/publish-release.js): version + short notes; optional free-tweak
 //    categories, summarized vaguely ("NVIDIA tweaks updated"), never individual names.
 //  - Premium pack (premium/tweaks.json): category-only diff against a snapshot stored in
@@ -7,6 +10,7 @@
 //  - Since 4.3.3 nothing posts right away: releases and pack changes are queued in the DB
 //    (update_queue) and ONE combined digest is posted per day at DIGEST_HOUR Europe/Luxembourg,
 //    only if something is queued. Idempotent per day (kv updates_digest_day) and restart-safe.
+// Staff-only #staff-updates (src/staff-updates.js) always gets the full notes and hashes.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { isNamed } from './channel-names.js';
@@ -18,6 +22,10 @@ export const KV_LAST_APP_VERSION = 'updates_last_app_version';
 export const KV_DIGEST_DAY = 'updates_digest_day';
 export const DIGEST_TZ = 'Europe/Luxembourg';
 export const DIGEST_HOUR = 20;
+export const UPDATE_INSTRUCTION = 'Update: open RGF21, it updates itself.';
+export const MAX_PUBLIC_BULLETS = 5;
+export const MAX_BULLET_LEN = 100;
+export const MAX_BULLETS_PER_RELEASE = 3;
 const CRIMSON = 0xE0192B;
 const LOGO = 'https://bot.rgf21.com/rgf21-icon.png?v=2';   // RGF21 logo on a dark round-safe tile (256 px PNG)
 const MARK = LOGO;   // footer/author icons use the same RGF21 logo
@@ -78,48 +86,121 @@ function footer(key) {
   return { text: `RGF21 • ${key}`, icon_url: MARK };
 }
 
+// ---- Short public wording (no jargon, hashes, or internal detail) ----------------
+
+const TECH_LINE = /\b(MMCSS|NVAPI|sha-?256|SHA256|PKCS#?\s*v?1(?:\.5)?|Authenticode|hex digest|private key|public key|RSA-SHA256)\b/i;
+const HASH_ONLY = /^[`*_\s]*[a-f0-9]{16,}[`*_\s]*$/i;
+const SIGNATURE_LINE = /\bsignature\s*[:=]/i;
+const JARGON_PARENS = /\s*\((?:MMCSS|NVAPI|sha-?256|SHA256|[^)]*\bkHz\b[^)]*)\)/gi;
+
+/** Split notes into sentences / bullet lines. */
+export function sentences(txt) {
+  return String(txt || '').split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim().replace(/^[-*•]\s*/, '')).filter(Boolean);
+}
+
+function bulletKey(s) {
+  return String(s || '').toLowerCase().replace(/[\s.!?…]+$/, '');
+}
+
+export function isTechnicalLine(s) {
+  const t = String(s || '').trim();
+  if (!t) return true;
+  if (HASH_ONLY.test(t) || SIGNATURE_LINE.test(t)) return true;
+  if (TECH_LINE.test(t)) return true;
+  return false;
+}
+
+/** Strip parenthetical jargon and known technical tokens, then take a short first clause. */
+export function shortenBullet(line, max = MAX_BULLET_LEN) {
+  let s = String(line || '').replace(/^[-*•]\s*/, '').trim();
+  s = s.replace(JARGON_PARENS, '').replace(/\s{2,}/g, ' ').trim();
+  s = s.replace(/\b(MMCSS|NVAPI|sha-?256|SHA256)\b/gi, '').replace(/\s{2,}/g, ' ').trim();
+  const head = s.split(/\s+[-–—]\s+/)[0].trim();
+  if (head.length >= 20 && head.length <= max) s = head;
+  else if (s.length > max) {
+    const semi = s.split(/\s*;\s*/)[0].trim();
+    if (semi.length >= 20 && semi.length <= max) s = semi;
+  }
+  s = s.replace(/[\s.]+$/, '');
+  if (s.length > max) s = `${s.slice(0, max - 1).replace(/\s+\S*$/, '')}…`;
+  return s;
+}
+
+function addBullet(out, line, cap = MAX_PUBLIC_BULLETS) {
+  const s = shortenBullet(line);
+  if (!s || isTechnicalLine(s)) return out;
+  if (out.some((n) => bulletKey(n) === bulletKey(s))) return out;
+  if (out.length >= cap) return out;
+  out.push(s);
+  return out;
+}
+
+/** Short, deduped bullets for a public #updates post (capped). */
+export function publicBullets({ notes = [], extraLines = [], cap = MAX_PUBLIC_BULLETS } = {}) {
+  const out = [];
+  for (const n of notes) addBullet(out, n, cap);
+  for (const n of extraLines) addBullet(out, n, cap);
+  return out;
+}
+
+/** Join vague category lines into one short line, e.g. "Premium: Audio tweaks added, NVIDIA and Input tweaks updated". */
+export function mergeCategoryLines(lines = [], { premium = false } = {}) {
+  const added = [], updated = [], removed = [], other = [];
+  for (const raw of lines) {
+    const l = String(raw || '').trim();
+    if (!l) continue;
+    const mAdd = /^(.*) tweaks added(?: to Premium)?$/i.exec(l);
+    const mUpd = /^(.*) tweaks updated$/i.exec(l);
+    const mRem = /^(.*) tweaks removed(?: from Premium)?$/i.exec(l);
+    if (mAdd) added.push(mAdd[1].trim());
+    else if (mUpd) updated.push(mUpd[1].trim());
+    else if (mRem) removed.push(mRem[1].trim());
+    else other.push(l);
+  }
+  const join = (arr) => (arr.length <= 2 ? arr.join(' and ') : `${arr.slice(0, -1).join(', ')} and ${arr.at(-1)}`);
+  const parts = [];
+  if (added.length) parts.push(`${join(added)} tweaks added`);
+  if (updated.length) parts.push(`${join(updated)} tweaks updated`);
+  if (removed.length) parts.push(`${join(removed)} tweaks removed`);
+  parts.push(...other);
+  if (!parts.length) return '';
+  const text = parts.join(', ');
+  return premium ? (text.toLowerCase().startsWith('premium') ? text : `Premium: ${text}`) : text;
+}
+
+export function publicUpdateBody(bullets = []) {
+  const lines = (bullets || []).map((b) => `• ${String(b).replace(/[\s.]+$/, '')}`);
+  return [...lines, ...(lines.length ? [''] : []), UPDATE_INSTRUCTION].join('\n');
+}
+
 export function packUpdateEmbed(diff) {
-  const lines = packUpdateLines(diff);
+  const line = mergeCategoryLines(packUpdateLines(diff), { premium: true });
+  const bullets = line ? [line] : [];
   return {
     color: CRIMSON, thumbnail: { url: LOGO }, footer: footer('pack-update'),
-    title: 'Premium pack update',
-    description: lines.join('\n') || 'Premium tweaks were updated.',
+    title: 'RGF21 Premium update',
+    description: publicUpdateBody(bullets),
     timestamp: new Date().toISOString(),
   };
 }
 
-export function releaseEmbed({ version, notes = '', freeCategories = [] }) {
-  const free = freeCategoryLines(freeCategories);
-  const parts = [];
-  if (notes && String(notes).trim()) parts.push(String(notes).trim());
-  if (free.length) parts.push(free.join('\n'));
-  return {
-    color: CRIMSON, thumbnail: { url: LOGO }, footer: footer(`release-${version}`),
-    title: `RGF21 ${version}${/ui fixes/i.test(notes) && !/–|—/.test(String(version)) ? ' – UI fixes' : ''}`.replace(/ – UI fixes – UI fixes/, ' – UI fixes'),
-    description: parts.join('\n\n') || 'A new version is out. The app updates itself the next time it opens.',
-    timestamp: new Date().toISOString(),
-  };
+export function releaseTitle(version, _notes = '') {
+  return version ? `RGF21 ${version} is out` : 'RGF21 Premium update';
 }
 
-/** Build a clean 4.2.2-style title when notes are short UI fixes. */
-export function releaseTitle(version, notes = '') {
-  if (String(version) === '4.2.2' && /ui fix/i.test(notes || '')) return 'RGF21 4.2.2 – UI fixes';
-  return `RGF21 ${version}`;
-}
-
-// Rebuild releaseEmbed title using releaseTitle for consistency
 export function appReleaseEmbed({ version, notes = '', freeCategories = [] }) {
-  const free = freeCategoryLines(freeCategories);
-  const parts = [];
-  if (notes && String(notes).trim()) parts.push(String(notes).trim());
-  if (free.length) parts.push(free.join('\n'));
+  const free = mergeCategoryLines(freeCategoryLines(freeCategories));
+  const bullets = publicBullets({ notes: sentences(notes), extraLines: free ? [free] : [] });
   return {
     color: CRIMSON, thumbnail: { url: LOGO }, footer: footer(`release-${version}`),
     title: releaseTitle(version, notes),
-    description: parts.join('\n\n') || 'A new version is out. The app updates itself the next time it opens.',
+    description: publicUpdateBody(bullets),
     timestamp: new Date().toISOString(),
   };
 }
+
+/** @deprecated use appReleaseEmbed */
+export function releaseEmbed(opts) { return appReleaseEmbed(opts); }
 
 export function findUpdatesChannel(channels, names = UPDATES_CHANNEL_NAMES) {
   const list = Array.isArray(channels) ? channels : [...(channels || [])];
@@ -274,40 +355,40 @@ export function enqueuePackDiff(db, diff, now = Date.now()) {
   return db.enqueueUpdate({ kind: 'pack', lines }, now);
 }
 
-const sentences = (txt) => String(txt || '').split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim().replace(/^[-*•]\s*/, '')).filter(Boolean);
 const cmpVer = (a, b) => {
   const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
   for (let i = 0; i < Math.max(pa.length, pb.length); i++) { const d = (pa[i] || 0) - (pb[i] || 0); if (d) return d; }
   return 0;
 };
-const clip = (txt, max) => (txt.length <= max ? txt : `${txt.slice(0, max - 1).replace(/\s+\S*$/, '')}…`);
 
-/** One combined embed for everything queued. Notes are merged (duplicate sentences dropped). */
+/** One combined embed for everything queued. Short, plain bullets; duplicate sentences dropped. */
 export function digestEmbed(items, day) {
   const releases = items.filter((i) => i.kind === 'release');
   const latest = releases.map((r) => r.version).filter(Boolean).sort(cmpVer).pop() || null;
-  const notes = [];
-  for (const r of [...releases].sort((a, b) => cmpVer(b.version, a.version))) {
-    for (const line of sentences(r.notes)) {
-      const key = (x) => x.toLowerCase().replace(/[\s.!?]+$/, '');
-      if (!notes.some((n) => key(n) === key(line))) notes.push(line.replace(/([^.!?])$/, '$1.'));
-    }
-  }
   const freeLines = [...new Set(releases.flatMap((r) => r.lines || []))];
   const premium = [...new Set(items.filter((i) => i.kind === 'pack').flatMap((i) => i.lines || []))];
-  const fields = [];
-  if (notes.length || freeLines.length) {
-    fields.push({ name: "What's new", value: clip([...notes, ...freeLines].map((n) => `• ${n}`).join('\n'), 1024) });
+  const extras = [];
+  const prem = mergeCategoryLines(premium, { premium: true });
+  const free = mergeCategoryLines(freeLines, { premium: false });
+  if (free) extras.push(free);
+  if (prem) extras.push(prem);
+  const noteCap = Math.max(0, MAX_PUBLIC_BULLETS - extras.length);
+  const notes = [];
+  for (const r of [...releases].sort((a, b) => cmpVer(b.version, a.version))) {
+    let fromThis = 0;
+    for (const line of sentences(r.notes)) {
+      if (fromThis >= MAX_BULLETS_PER_RELEASE || notes.length >= noteCap) break;
+      const before = notes.length;
+      addBullet(notes, line, noteCap);
+      if (notes.length > before) fromThis += 1;
+    }
+    if (notes.length >= noteCap) break;
   }
-  if (premium.length) fields.push({ name: 'Premium', value: clip(premium.map((n) => `• ${n}`).join('\n'), 1024) });
-  const versions = [...new Set(releases.map((r) => r.version))].sort(cmpVer);
+  const bullets = publicBullets({ notes, extraLines: extras });
   return {
     color: CRIMSON, thumbnail: { url: LOGO }, footer: footer(`digest-${day}`),
-    title: latest ? `RGF21 ${latest}` : 'RGF21 Premium update',
-    description: latest
-      ? `${versions.length > 1 ? `Today: ${versions.join(', ')}. ` : ''}The app updates itself the next time it opens.`
-      : 'Premium tweaks were updated. Premium users get them the next time the app starts.',
-    fields,
+    title: latest ? releaseTitle(latest) : 'RGF21 Premium update',
+    description: publicUpdateBody(bullets),
     timestamp: new Date().toISOString(),
   };
 }

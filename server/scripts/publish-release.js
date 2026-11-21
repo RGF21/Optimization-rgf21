@@ -1,5 +1,7 @@
 // Ship an update:  node scripts/publish-release.js path/to/rgf21.cmd [--exe path/to/RGF21.exe]
 //                  [--version 4.1] [--launcher-version 1.0.1] [--notes "What changed"] [--force] [--post-now]
+// --notes: 3-5 short, plain lines for gamers (what #updates will show). No jargon, hashes,
+// or internal detail. The digest shortens long notes automatically, but short notes read better.
 // The #updates announcement is QUEUED for the daily digest (20:00 Europe/Luxembourg, one post per day).
 // --post-now posts this release immediately instead (urgent fixes only).
 // Staff-only #staff-updates always gets the full details right away (one post per version).
@@ -25,7 +27,7 @@ const force = bool('--force');
 const postNow = bool('--post-now');
 const cmd = args[0];
 if (!cmd && !exe) {
-  console.error('Usage: node scripts/publish-release.js <rgf21.cmd> [--exe RGF21.exe] [--version X] [--launcher-version X] [--notes "..."] [--free-categories NVIDIA,Fortnite] [--force]');
+  console.error('Usage: node scripts/publish-release.js <rgf21.cmd> [--exe RGF21.exe] [--version X] [--launcher-version X] [--notes "3-5 short plain lines"] [--free-categories NVIDIA,Fortnite] [--force] [--post-now]');
   process.exit(2);
 }
 try {

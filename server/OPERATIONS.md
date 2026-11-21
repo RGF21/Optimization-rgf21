@@ -137,11 +137,13 @@ It updates itself the same way (`launcherVersion` in `version.json`).
 3. On the VPS:
    ```bash
    cd /opt/cali-premium-bot
-   sudo -u calibot node scripts/publish-release.js /tmp/cali-tweaks.cmd --notes "What changed"
+   sudo -u calibot node scripts/publish-release.js /tmp/cali-tweaks.cmd --notes "3-5 short plain lines for gamers"
    ```
    That signs it, copies it to `downloads/releases/cali-tweaks-4.1.cmd` and `downloads/cali-tweaks.cmd`,
    and writes `downloads/version.json`. It's live at once (no restart). Everyone gets it the next time
-   they open RGF21.
+   they open RGF21. `--notes` should be 3-5 short, plain lines (what #updates shows). Full technical
+   detail stays in #staff-updates, which is posted right away. The public digest goes out at 20:00
+   Europe/Luxembourg and is shortened automatically if the notes are long.
 
 New launcher too? Bump `LauncherVersion` in `launcher/src/Program.cs`, build it (`dotnet build -c Release`),
 and add `--exe /tmp/RGF21.exe` to the same command (or run it with only `--exe`). Options:
