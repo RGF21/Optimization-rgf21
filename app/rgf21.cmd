@@ -20,7 +20,7 @@ param([string]$SelfPath)
   nothing else and works on Windows 10 and 11. The first lines are a tiny
   launcher; everything after them is PowerShell.
 #>
-$AppVersion = '4.3.9'
+$AppVersion = '4.4.0'
 
 # Discord sign-in: the app only opens after you connect a Discord account.
 # Make an application at https://discord.com/developers/applications, add
@@ -4611,6 +4611,129 @@ function Set-MonitorActive([bool]$On) {
     }
 }
 
+# --- RGF21 wallpaper (4.4.0) -------------------------------------------------------------------
+# "Set RGF21 wallpaper" downloads the picture for this screen size from rgf21.com (HTTPS only),
+# checks it really is a JPEG of that size, keeps it in %LOCALAPPDATA%\RGF21 and sets it (Fill).
+# The wallpaper you had before is remembered (path, style, and a copy of the picture, because
+# Windows overwrites its own TranscodedWallpaper copy), so "Restore previous wallpaper" puts it back.
+$WallpaperUrl = 'https://rgf21.com/assets/wallpaper/rgf21-{0}.jpg'
+$WallpaperDir = Join-Path $env:LOCALAPPDATA 'RGF21'
+$WallpaperPrevFile = Join-Path $WallpaperDir 'wallpaper-previous.json'
+$script:WpBusy = $false
+$wallpaperJobScript = {
+    param($Mode, $UrlTemplate, $Dir)
+    $log = New-Object Collections.Generic.List[string]
+    $desk = 'HKCU:\Control Panel\Desktop'
+    try {
+        if (-not ('Rgf.Wp' -as [type])) {
+            Add-Type -Namespace Rgf -Name Wp -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool SystemParametersInfo(uint action, uint param, string file, uint flags);'
+        }
+        if (-not (Test-Path -LiteralPath $Dir)) { New-Item -ItemType Directory -Force -Path $Dir | Out-Null }
+        $prevFile = Join-Path $Dir 'wallpaper-previous.json'
+        $ours = Join-Path $Dir 'rgf21-wallpaper.jpg'
+        $get = { param($n) $k = Get-Item -LiteralPath $desk -ErrorAction SilentlyContinue; if ($k -and ($k.GetValueNames() -contains $n)) { [string]$k.GetValue($n) } else { $null } }
+        if ($Mode -eq 'set') {
+            # The real pixel size of the biggest screen (not DPI-scaled), mapped to the nearest picture.
+            $w = 0; $h = 0
+            foreach ($vc in @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue)) {
+                if ([int]$vc.CurrentHorizontalResolution -gt $w) { $w = [int]$vc.CurrentHorizontalResolution; $h = [int]$vc.CurrentVerticalResolution }
+            }
+            $res = '1920x1080'
+            if ($w -ge 3200 -or $h -ge 1800) { $res = '3840x2160' } elseif ($w -ge 2304 -or $h -ge 1296) { $res = '2560x1440' }
+            $log.Add("Wallpaper: screen ${w}x${h}, using the $res picture.")
+            $url = $UrlTemplate -f $res
+            if ($url -notmatch '^https://rgf21\.com/assets/wallpaper/rgf21-[0-9]{3,4}x[0-9]{3,4}\.jpg$') { throw "unexpected wallpaper address $url" }
+            [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+            $tmp = "$ours.download"
+            $log.Add("Wallpaper: downloading $url")
+            $ProgressPreference = 'SilentlyContinue'
+            Invoke-WebRequest -Uri $url -OutFile $tmp -UseBasicParsing -TimeoutSec 60
+            # Only a real JPEG of the expected size is used.
+            $len = (Get-Item -LiteralPath $tmp).Length
+            $fs = [IO.File]::OpenRead($tmp); $head = New-Object byte[] 3; [void]$fs.Read($head, 0, 3); $fs.Close()
+            if ($len -lt 10KB -or $len -gt 25MB -or $head[0] -ne 0xFF -or $head[1] -ne 0xD8 -or $head[2] -ne 0xFF) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue; throw 'the download is not a valid picture' }
+            Add-Type -AssemblyName System.Drawing
+            $img = [Drawing.Image]::FromFile($tmp); $dim = "$($img.Width)x$($img.Height)"; $img.Dispose()
+            if ($dim -ne $res) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue; throw "the picture is $dim, expected $res" }
+            # Remember the current wallpaper unless it is already ours (pressing Set twice keeps the real previous one).
+            $cur = & $get 'WallPaper'
+            if ($cur -ne $ours) {
+                $copy = $null
+                if ($cur -and (Test-Path -LiteralPath $cur)) {
+                    $ext = [IO.Path]::GetExtension($cur); if (-not $ext) { $ext = '.jpg' }
+                    $copy = Join-Path $Dir ('wallpaper-previous' + $ext)
+                    Copy-Item -LiteralPath $cur -Destination $copy -Force
+                }
+                @{ Path = $cur; Copy = $copy; Style = (& $get 'WallpaperStyle'); Tile = (& $get 'TileWallpaper'); Saved = (Get-Date).ToString('o') } | ConvertTo-Json | Set-Content -LiteralPath $prevFile -Encoding UTF8
+                $log.Add("Wallpaper: saved your current wallpaper so it can be restored ($(if ($cur) { $cur } else { 'solid colour' })).")
+            }
+            Move-Item -LiteralPath $tmp -Destination $ours -Force
+            Set-ItemProperty -LiteralPath $desk -Name WallpaperStyle -Value '10'   # Fill
+            Set-ItemProperty -LiteralPath $desk -Name TileWallpaper -Value '0'
+            if (-not [Rgf.Wp]::SystemParametersInfo(0x14, 0, $ours, 3)) { throw "Windows refused the wallpaper (error $([Runtime.InteropServices.Marshal]::GetLastWin32Error()))" }
+            $log.Add("Wallpaper: RGF21 wallpaper set ($ours, Fill).")
+            return @{ Ok = $true; Msg = 'RGF21 wallpaper set.'; Log = $log.ToArray() }
+        }
+        if ($Mode -eq 'restore') {
+            if (-not (Test-Path -LiteralPath $prevFile)) { throw 'no previous wallpaper was saved' }
+            $p = Get-Content -LiteralPath $prevFile -Raw | ConvertFrom-Json
+            $path = [string]$p.Path
+            # Windows' own TranscodedWallpaper was overwritten when ours was set: use the saved copy then.
+            if (-not $path -or -not (Test-Path -LiteralPath $path) -or $path -like '*\Themes\TranscodedWallpaper*') {
+                if ($p.Copy -and (Test-Path -LiteralPath ([string]$p.Copy))) { $path = [string]$p.Copy } elseif ($path) { $path = '' }
+            }
+            if ($null -ne $p.Style) { Set-ItemProperty -LiteralPath $desk -Name WallpaperStyle -Value ([string]$p.Style) }
+            if ($null -ne $p.Tile) { Set-ItemProperty -LiteralPath $desk -Name TileWallpaper -Value ([string]$p.Tile) }
+            if (-not [Rgf.Wp]::SystemParametersInfo(0x14, 0, $path, 3)) { throw "Windows refused the wallpaper (error $([Runtime.InteropServices.Marshal]::GetLastWin32Error()))" }
+            Remove-Item -LiteralPath $prevFile -Force -ErrorAction SilentlyContinue
+            $log.Add("Wallpaper: previous wallpaper restored ($(if ($path) { $path } else { 'solid colour' })).")
+            return @{ Ok = $true; Msg = 'Your previous wallpaper is back.'; Log = $log.ToArray() }
+        }
+        throw "unknown mode $Mode"
+    } catch {
+        $log.Add("Wallpaper: FAILED - $($_.Exception.Message)")
+        return @{ Ok = $false; Msg = "Wallpaper: $($_.Exception.Message)"; Log = $log.ToArray() }
+    }
+}
+
+function Start-WallpaperJob([string]$Mode) {
+    if ($script:WpBusy) { return }
+    $script:WpBusy = $true
+    Write-UiLog $(if ($Mode -eq 'set') { 'Setting the RGF21 wallpaper...' } else { 'Restoring your previous wallpaper...' })
+    $ps = [PowerShell]::Create()
+    [void]$ps.AddScript($wallpaperJobScript).AddArgument($Mode).AddArgument($WallpaperUrl).AddArgument($WallpaperDir)
+    $script:WpPs = $ps
+    $script:WpHandle = $ps.BeginInvoke()
+    $script:WpTimer = New-Object Windows.Threading.DispatcherTimer
+    $script:WpTimer.Interval = [TimeSpan]::FromMilliseconds(250)
+    $script:WpTimer.Add_Tick({
+        if (-not $script:WpHandle.IsCompleted) { return }
+        $script:WpTimer.Stop()
+        $res = $null; try { $res = @($script:WpPs.EndInvoke($script:WpHandle))[0] } catch { $res = @{ Ok = $false; Msg = "Wallpaper: $($_.Exception.Message)"; Log = @() } }
+        try { $script:WpPs.Dispose() } catch { }
+        $script:WpBusy = $false
+        if ($res) { foreach ($l in @($res.Log)) { if ($l) { Write-UiLog $l } } }
+        if ($res -and $res.Ok) { Show-Toast $res.Msg 'ok' } else { Show-Toast $(if ($res) { $res.Msg } else { 'Wallpaper change failed.' }) 'warn' }
+        if ($script:Page -eq 'Overview') { Show-Page 'Overview' }
+    })
+    $script:WpTimer.Start()
+}
+
+# "Personalize" on the Overview page.
+function New-WallpaperSection {
+    $sp = New-Object Windows.Controls.StackPanel
+    [void]$sp.Children.Add((New-SectionHeader 0xE771 'Personalize' 'Make your desktop RGF21' 0 0))
+    $card = New-ActionCard 0xE771 'RGF21 wallpaper' 'A dark RGF21 desktop background in your screen''s resolution (up to 4K), downloaded from rgf21.com. Your current wallpaper is remembered, so you can switch back any time.' 'Set RGF21 wallpaper' { Start-WallpaperJob 'set' }
+    [void]$sp.Children.Add($card)
+    if (Test-Path -LiteralPath $WallpaperPrevFile) {
+        $r = New-ActionCard 0xE7A7 'Previous wallpaper' 'Put back the wallpaper you had before the RGF21 one.' 'Restore previous wallpaper' { Start-WallpaperJob 'restore' }
+        $r.Margin = Th 0 10 0 0
+        [void]$sp.Children.Add($r)
+    }
+    if ($script:WpBusy) { foreach ($b in @($card, $r)) { if ($b) { $b.Child.Children[2].IsEnabled = $false } } }
+    $sp
+}
+
 function New-OverviewContent {
     $panel = New-Object Windows.Controls.StackPanel
     [void]$panel.Children.Add((Build-MonitorCard))
@@ -4821,6 +4944,7 @@ function New-OverviewContent {
     [void]$hr.Children.Add($pc)
     [void]$cols.Children.Add($hr)
     [void]$panel.Children.Add($cols)
+    [void]$panel.Children.Add((New-WallpaperSection))
     $panel
 }
 
@@ -5444,6 +5568,7 @@ function New-InstallContent {
             $title.VerticalAlignment = 'Center'
             [void]$head.Children.Add($title)
             if ($it.Rec) { [void]$head.Children.Add((New-Pill 'Recommended' '#12291C' '#4ADE80')) }
+            if ($it.Paid) { [void]$head.Children.Add((New-Pill 'Paid service - free trial' '#2A2110' '#FBBF24')) }
             $wrongCpu = $it.Cpu -and $CpuVendor -and $it.Cpu -ne $CpuVendor
             if ($it.Cpu -and $it.Cpu -eq $CpuVendor) { [void]$head.Children.Add((New-Pill 'For your CPU' '#45141B' '#FFA1A8')) }
             [void]$text.Children.Add($head)
@@ -5479,7 +5604,7 @@ function New-InstallContent {
             [void]$panel.Children.Add($card)
         }
     }
-    $note = New-Text 'Installs come straight from winget, Microsoft''s package manager. Each one is the official package from the vendor. AMD chipset drivers aren''t on winget, so that button opens AMD''s own download page.' 11.5 '#64646D' -Wrap
+    $note = New-Text 'Installs come straight from winget, Microsoft''s package manager. Each one is the official package from the vendor. AMD chipset drivers aren''t on winget, so that button opens AMD''s own download page. ExitLag comes from exitlag.com and only runs if it is signed by ExitLag.' 11.5 '#64646D' -Wrap
     $note.Margin = Th 2 14 0 0
     [void]$panel.Children.Add($note)
     $panel
@@ -6996,6 +7121,46 @@ $script:WizBusy = $false          # a step's work is running
 $script:WizWaiting = $false       # a step was started before the first PC check finished
 $script:WizNeedsRestart = $false
 $script:DetectDone = $false
+$script:WizExitLag = $false       # 4.4.0: opt-in ExitLag on the install step (unticked by default)
+
+# The ExitLag item from the free pack, or $null when the pack has none or it is already installed.
+function Get-WizExitLagItem {
+    $it = @($InstallItems | Where-Object { $_.Id -eq 'exitlag' }) | Select-Object -First 1
+    if (-not $it -or $script:Install['exitlag']) { return $null }
+    $it
+}
+
+# Opt-in card on the install step: the app's switch, OFF unless the user turns it on.
+function New-WizExitLagOption {
+    $card = New-Card
+    $card.Margin = Th 0 26 0 0; $card.Cursor = [Windows.Input.Cursors]::Hand
+    $grid = New-Columns 'Auto', 'Star'
+    $cb = New-Object Windows.Controls.CheckBox
+    $cb.Style = $window.FindResource('Toggle')
+    $cb.VerticalAlignment = 'Top'; $cb.Margin = Th 0 1 16 0
+    $cb.IsChecked = [bool]$script:WizExitLag
+    $cb.Add_Click({ param($s, $e) $script:WizExitLag = [bool]$s.IsChecked; Write-UiLog ('ExitLag opt-in: ' + $(if ($script:WizExitLag) { 'on' } else { 'off' })) })
+    [void]$grid.Children.Add($cb)
+    $text = New-Object Windows.Controls.StackPanel
+    [Windows.Controls.Grid]::SetColumn($text, 1)
+    [void]$text.Children.Add((New-Text 'Install ExitLag (optional)' 14.5 '#F4F4F5' -Bold))
+    $d = New-Text 'Ping optimizer. A paid service with a free trial, and it needs an ExitLag account. Downloaded from exitlag.com and only run if it is signed by ExitLag; its installer opens for you to finish.' 12.5 '#93939C' -Wrap
+    $d.Margin = Th 0 4 0 0
+    [void]$text.Children.Add($d)
+    [void]$grid.Children.Add($text)
+    $card.Child = $grid
+    # Clicking anywhere on the card flips the switch too (same as the tweak cards; the switch itself handles its own click).
+    $script:WizExitLagCheck = $cb
+    $card.Add_MouseLeftButtonUp({
+        param($s, $e)
+        $c = $script:WizExitLagCheck
+        $c.IsChecked = -not [bool]$c.IsChecked; $script:WizExitLag = [bool]$c.IsChecked
+        Write-UiLog ('ExitLag opt-in: ' + $(if ($script:WizExitLag) { 'on' } else { 'off' }))
+    })
+    $card.Add_MouseEnter({ param($s, $e) $s.Background = Brush '#1A1A1F' })
+    $card.Add_MouseLeave({ param($s, $e) $s.Background = Brush '#141418' })
+    $card
+}
 
 # One big friendly button.
 function New-WizButton([string]$Text, [string]$Style, [scriptblock]$OnClick) {
@@ -7040,6 +7205,7 @@ function Render-WizardStep {
         $wt.HorizontalAlignment = 'Center'; $wt.Margin = Th 0 14 0 0
         [void]$stack.Children.Add($wt)
     } else {
+        if ($step.Kind -eq 'install' -and (Get-WizExitLagItem)) { [void]$stack.Children.Add((New-WizExitLagOption)) }
         $row = New-Object Windows.Controls.StackPanel
         $row.Orientation = 'Horizontal'; $row.HorizontalAlignment = 'Center'; $row.Margin = Th 0 34 0 0
         if ($isWork) { [void]$row.Children.Add((New-WizButton 'Skip' 'GhostBtn' { Wizard-Next })) }
@@ -7059,7 +7225,7 @@ function Render-WizardStep {
 }
 
 function Show-Wizard {
-    $script:WizStep = 0; $script:WizBusy = $false; $script:WizWaiting = $false; $script:WizNeedsRestart = $false
+    $script:WizStep = 0; $script:WizBusy = $false; $script:WizWaiting = $false; $script:WizNeedsRestart = $false; $script:WizExitLag = $false
     Render-WizardStep
     $WizardLayer.Visibility = 'Visible'
     $WizardLayer.BeginAnimation([Windows.UIElement]::OpacityProperty, (New-Anim 0 1 300))
@@ -7105,6 +7271,7 @@ function Wizard-Do {
     } elseif ($step.Kind -eq 'install') {
         $changes = @{}
         foreach ($it in Get-InstallItems) { if ($it.Rec -and -not $script:Install[$it.Id]) { $changes[$it.Id] = $true } }
+        if ($script:WizExitLag -and (Get-WizExitLagItem)) { $changes['exitlag'] = $true; Write-UiLog 'ExitLag: opted in, it will be downloaded from exitlag.com and checked before it runs.' }
         if ($changes.Count -eq 0) { Wizard-Next; return }
         $script:WizBusy = $true; Render-WizardStep
         Start-Work 'install' $changes $false

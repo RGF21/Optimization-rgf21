@@ -2,7 +2,7 @@
 
 | File | What it is |
 |---|---|
-| `rgf21.cmd` | The app, version **4.3.9**, byte-identical to the signed release served by rgf21.com at the time of writing (SHA-256 `b1336638…1b53`). A batch/PowerShell polyglot: the first lines are a tiny batch launcher that starts Windows PowerShell 5.1 with this same file; everything after `#>` is PowerShell + WPF (XAML). |
+| `rgf21.cmd` | The app, version **4.4.0**, byte-identical to the signed release served by rgf21.com at the time of writing (SHA-256 `f0b48e6a…97d8`). 4.4.0 adds an opt-in ExitLag install (unticked by default; official signed installer from exitlag.com only) and a "Set RGF21 wallpaper" / "Restore previous wallpaper" option on the Overview page (pictures in `server/site/assets/wallpaper/`, served from rgf21.com/assets/wallpaper/). A batch/PowerShell polyglot: the first lines are a tiny batch launcher that starts Windows PowerShell 5.1 with this same file; everything after `#>` is PowerShell + WPF (XAML). |
 | `launcher/` | `RGF21.exe`, the installer/auto-updater (C#, .NET Framework 4.8). Build: `launcher/build.sh` (needs the .NET 8 SDK; builds on Linux). |
 
 ## What is in `rgf21.cmd`

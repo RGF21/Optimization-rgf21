@@ -323,7 +323,7 @@ npm test          # node --test test/*.test.js
 ├── README.md
 ├── LICENSE
 ├── app/
-│   ├── rgf21.cmd                 # the Windows app (v4.3.9): batch header + PowerShell/WPF, one file
+│   ├── rgf21.cmd                 # the Windows app (v4.4.0): batch header + PowerShell/WPF, one file
 │   ├── README.md
 │   └── launcher/                 # RGF21.exe (C#, .NET Framework 4.8)
 │       ├── src/Program.cs        # splash UI, install/update flow, start the app
