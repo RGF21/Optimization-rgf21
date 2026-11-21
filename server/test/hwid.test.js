@@ -93,22 +93,17 @@ test('verify: token never outlives Premium; a tampered token fails', async () =>
   });
 });
 
-test('/resetpc: unbinds, then a new PC can bind; 30-day cooldown; admin reset ignores cooldown', async () => {
-  await withServer({}, async ({ db, clock, post }) => {
+test('resetPc: unbinds, then a new PC can bind; no cooldown; record=true stores the reset time', async () => {
+  await withServer({}, async ({ db, post }) => {
     premiumUser(db, '111', 60);
     await post({ accessToken: 'tok_111_abcdefgh', hwid: HW_A });
-    assert.deepEqual(resetPc(db, '111', { now: NOW }), { ok: true });
+    assert.deepEqual(resetPc(db, '111', { now: NOW, record: true }), { ok: true });
     assert.equal(db.getUser('111').hwid, null);
+    assert.equal(db.getUser('111').hwid_reset_at, NOW);
     assert.equal((await post({ accessToken: 'tok_111_abcdefgh', hwid: HW_B })).status, 200);
     assert.equal(db.getUser('111').hwid, HW_B);
-    const again = resetPc(db, '111', { now: NOW + 3 * DAY_MS });
-    assert.equal(again.ok, false); assert.equal(again.reason, 'cooldown'); assert.equal(again.nextAt, NOW + 30 * DAY_MS);
-    assert.equal(resetPc(db, '111', { now: NOW + 7 * DAY_MS }).reason, 'cooldown');   // old 7-day limit no longer enough
-    assert.equal(resetPc(db, '111', { now: NOW + 3 * DAY_MS, admin: true }).ok, true);
-    assert.equal(db.getUser('111').hwid_reset_at, NOW);                     // admin reset doesn't count
-    await post({ accessToken: 'tok_111_abcdefgh', hwid: HW_A });
-    clock.t = NOW + 30 * DAY_MS;
-    assert.equal(resetPc(db, '111', { now: NOW + 30 * DAY_MS }).ok, true);
+    assert.equal(resetPc(db, '111', { now: NOW + DAY_MS }).ok, true);         // a day later: no monthly limit
+    assert.equal(db.getUser('111').hwid_reset_at, NOW);                     // record=false (admin) doesn't overwrite
     assert.equal(resetPc(db, '999', { now: NOW }).reason, 'none');
   });
 });

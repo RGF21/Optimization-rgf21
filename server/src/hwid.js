@@ -6,7 +6,7 @@
 //   hwid        = 64 hex chars: SHA-256 of the PC's MachineGuid + motherboard serial + system-drive serial
 //                 (computed and salted by the app; we never see the raw values).
 // Premium comes from OUR database (expires_at), never from the client. The first verify with active
-// Premium binds the hwid; a different hwid afterwards gets 403 hwid_mismatch until /resetpc.
+// Premium binds the hwid; a different hwid afterwards gets 403 hwid_mismatch until a staff-approved /resetpc.
 // On success we return a short-lived RSA-SHA256 signed token the app caches for offline grace. The app
 // embeds only the PUBLIC key, so it can check the token but can't make one.
 import crypto from 'node:crypto';
@@ -129,13 +129,15 @@ export function createVerifyHandler({ db, config, privateKey, fetchImpl = global
   };
 }
 
-/** /resetpc logic: unbind the PC, at most once per cooldown. Returns { ok, reason, nextAt }. */
-export function resetPc(db, discordId, { now = Date.now(), cooldownDays = 30, admin = false } = {}) {
+/**
+ * Unlinks the PC. No cooldown any more: a member's /resetpc goes through staff approval
+ * (src/reset-requests.js), so there is no monthly limit. record=true stores hwid_reset_at
+ * (shown as "Last PC reset" on the account page); an admin's direct /premiumadmin resetpc doesn't.
+ * Returns { ok, reason }.
+ */
+export function resetPc(db, discordId, { now = Date.now(), record = false } = {}) {
   const u = db.getUser(discordId);
   if (!u || !u.hwid) return { ok: false, reason: 'none' };
-  if (!admin && u.hwid_reset_at && now - u.hwid_reset_at < cooldownDays * 86400000) {
-    return { ok: false, reason: 'cooldown', nextAt: u.hwid_reset_at + cooldownDays * 86400000 };
-  }
-  db.clearHwid(discordId, admin ? null : now, now);
+  db.clearHwid(discordId, record ? now : null, now);
   return { ok: true };
 }

@@ -27,7 +27,8 @@ export function commandDefinitions(config) {
       return b;
     })(),
     new SlashCommandBuilder().setName('status').setDescription('Show when your RGF21 Premium expires'),
-    new SlashCommandBuilder().setName('resetpc').setDescription('Move your RGF21 Premium to another PC (once every 30 days)'),
+    new SlashCommandBuilder().setName('resetpc').setDescription('Ask staff to move your RGF21 Premium to another PC')
+      .addStringOption((o) => o.setName('reason').setDescription('Optional: why (new PC, reinstalled Windows, ...)').setRequired(false).setMaxLength(200)),
     new SlashCommandBuilder().setName('premiumadmin').setDescription('Premium admin tools')
       .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
       .addSubcommand((s) => s.setName('add').setDescription('Add Premium days to a member (gift/support)')
@@ -35,7 +36,7 @@ export function commandDefinitions(config) {
         .addIntegerOption((o) => o.setName('days').setDescription('Days to add (negative removes)').setRequired(true)))
       .addSubcommand((s) => s.setName('check').setDescription("Show a member's Premium record")
         .addUserOption((o) => o.setName('user').setDescription('Member').setRequired(true)))
-      .addSubcommand((s) => s.setName('resetpc').setDescription("Unlink a member's PC (no 30-day limit)")
+      .addSubcommand((s) => s.setName('resetpc').setDescription("Unlink a member's PC right away (no request needed)")
         .addUserOption((o) => o.setName('user').setDescription('Member').setRequired(true))),
     ticketCommandDefinition(),
   ];
@@ -54,7 +55,7 @@ const fmt = (ms) => `<t:${unix(ms)}:F> (<t:${unix(ms)}:R>)`;
 const linkRow = (label, url) => new ActionRowBuilder().addComponents(
   new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(label).setURL(url));
 
-export function createCommandHandlers({ db, stripe, roles, config, referralCoupon = null }) {
+export function createCommandHandlers({ db, stripe, roles, config, referralCoupon = null, resetRequests = null }) {
   const successUrl = config.successUrl || `${config.publicUrl}/premium/success`;
   const cancelUrl = config.cancelUrl || `${config.publicUrl}/premium/cancel`;
 
@@ -115,7 +116,7 @@ export function createCommandHandlers({ db, stripe, roles, config, referralCoupo
       canceled: 'No active subscription - run `/premium` to add more time.',
       past_due: 'Your last renewal payment failed - update your card with `/manage`.',
     }[user.subscription_status] || '';
-    const pc = user.hwid ? '\nPremium is linked to one PC. New PC? Run `/resetpc` (once every 30 days).' : '';
+    const pc = user.hwid ? '\nPremium is linked to one PC. New PC? Run `/resetpc` to ask staff to move it.' : '';
     const content = isActive(user)
       ? `✅ Premium is active until ${fmt(user.expires_at)}.\n${renew}${pc}`
       : `Your Premium expired ${fmt(user.expires_at)}. Run \`/premium\` to renew.`;
@@ -129,22 +130,19 @@ export function createCommandHandlers({ db, stripe, roles, config, referralCoupo
     return i.editReply({ content: 'Manage your subscription, card and invoices here (link is only for you):', components: [linkRow('Open billing portal', portal.url)] });
   }
 
+  // Members ask, staff approve (src/reset-requests.js): one pending request at a time, no monthly limit.
   async function resetpc(i) {
-    const days = config.resetPcCooldownDays ?? 30;
-    const r = resetPc(db, i.user.id, { now: Date.now(), cooldownDays: days });
-    const content = r.ok
-      ? 'Done - your Premium is no longer linked to a PC. Open RGF21 on the PC you want to use (Premium > **Re-check**) and it links to that one.'
-      : r.reason === 'cooldown'
-        ? `You can move Premium to another PC once every ${days} days. Next reset: ${fmt(r.nextAt)}. Need it sooner? Ask a moderator.`
-        : "Your Premium isn't linked to any PC yet - just open RGF21 on the PC you want to use.";
-    return i.reply({ flags: MessageFlags.Ephemeral, content });
+    await i.deferReply({ flags: MessageFlags.Ephemeral });  // ack first: posting to staff is a REST call
+    if (!resetRequests) return i.editReply({ content: 'PC resets are handled by staff right now - please open a ticket.' });
+    const content = await resetRequests.request({ userId: i.user.id, username: i.user.username, reason: i.options?.getString?.('reason') || null });
+    return i.editReply({ content });
   }
 
   async function premiumAdmin(i) {
     const sub = i.options.getSubcommand();
     const target = i.options.getUser('user', true);
     if (sub === 'resetpc') {
-      const r = resetPc(db, target.id, { now: Date.now(), admin: true });
+      const r = resetPc(db, target.id, { now: Date.now() });
       return i.reply({ flags: MessageFlags.Ephemeral, content: r.ok
         ? `${target.username}'s PC is unlinked. The next PC that opens RGF21 with their account gets linked.`
         : `${target.username} has no PC linked.` });
@@ -152,7 +150,7 @@ export function createCommandHandlers({ db, stripe, roles, config, referralCoupo
     if (sub === 'check') {
       const u = db.getUser(target.id);
       return i.reply({ flags: MessageFlags.Ephemeral, content: u
-        ? `**${target.username}**: expires ${u.expires_at ? fmt(u.expires_at) : 'never had Premium'}; subscription: ${u.subscription_status || '-'}${u.plan ? ` (${u.plan})` : ''}; customer: ${u.stripe_customer_id || '-'}; role: ${u.has_role ? 'yes' : 'no'}; PC: ${u.hwid ? `linked ${u.hwid_bound_at ? fmt(u.hwid_bound_at) : ''} (id ${u.hwid.slice(0, 8)}...)` : 'none'}${u.hwid_reset_at ? `; last /resetpc ${fmt(u.hwid_reset_at)}` : ''}`
+        ? `**${target.username}**: expires ${u.expires_at ? fmt(u.expires_at) : 'never had Premium'}; subscription: ${u.subscription_status || '-'}${u.plan ? ` (${u.plan})` : ''}; customer: ${u.stripe_customer_id || '-'}; role: ${u.has_role ? 'yes' : 'no'}; PC: ${u.hwid ? `linked ${u.hwid_bound_at ? fmt(u.hwid_bound_at) : ''} (id ${u.hwid.slice(0, 8)}...)` : 'none'}${u.hwid_reset_at ? `; last PC reset ${fmt(u.hwid_reset_at)}` : ''}`
         : `${target.username} has no record.` });
     }
     await i.deferReply({ flags: MessageFlags.Ephemeral }); // ack first: role changes below can take seconds

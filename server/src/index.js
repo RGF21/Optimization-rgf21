@@ -24,6 +24,7 @@ import { createBugPoster, createBugReportHandler, purgeOldBugs } from './bugs.js
 import { createReferralInfoHandlers } from './referral-admin.js';
 import { startAntiNuke } from './antinuke.js';
 import { createCommandLog, KV_COMMAND_LOG_CHANNEL } from './command-log.js';
+import { createResetRequests } from './reset-requests.js';
 import { createXWatcher, fetchFx, fetchXApi, announceMessage, withRetry } from './x-announce.js';
 import { isNamed } from './channel-names.js';
 
@@ -85,7 +86,10 @@ const commandLog = createCommandLog({
 if (config.commandLog) commandLog.attach(client, Events);
 // Registered first so every handler's first ack (defer/reply/update/showModal) is timed: "[ack] ... total=XXXms".
 client.on(Events.InteractionCreate, (i) => { try { instrumentInteraction(i); } catch (e) { console.error('[ack] instrument failed:', e); } });
-client.on(Events.InteractionCreate, createCommandHandlers({ db, stripe, roles, config, referralCoupon }));
+// /resetpc approval queue: requests -> #staff-updates with Approve / Deny buttons (one pending per member).
+const resetRequests = createResetRequests({ db, config, notify: (id, text) => roles.notify(id, text) });
+client.on(Events.InteractionCreate, createCommandHandlers({ db, stripe, roles, config, referralCoupon, resetRequests }));
+client.on(Events.InteractionCreate, resetRequests.onInteraction);
 client.on(Events.InteractionCreate, createReferralHandlers({ db, config }));
 client.on(Events.InteractionCreate, createReferralInfoHandlers({ db, config }));   // staff /referralinfo (+ autocomplete)
 // Rules gate (Accept rules button) + support tickets (buttons, modal, /ticket)

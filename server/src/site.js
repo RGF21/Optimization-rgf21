@@ -256,7 +256,9 @@ export function mountSite(app, { db, stripe, config, sessionKey, fetchImpl: rawF
     }
     const row = db.getUser(req.sess.id);
     const history = db.paymentHistory ? db.paymentHistory(req.sess.id, 20) : [];
-    const pc = row ? { boundAt: row.hwid_bound_at || 0, resetAt: row.hwid_reset_at || 0 } : null;
+    let pending = 0;
+    try { pending = db.raw?.prepare("SELECT created_at FROM reset_requests WHERE user_id = ? AND status = 'pending'").get(req.sess.id)?.created_at || 0; } catch { /* table missing in old test dbs */ }
+    const pc = row ? { boundAt: row.hwid_bound_at || 0, resetAt: row.hwid_reset_at || 0, pending } : null;
     const selected = typeof req.query.plan === 'string' && planByKey(config, req.query.plan) ? req.query.plan : '';
     res.send(P.account(view, userView(req), statusFor(req), { flash: flashOf(req.query.m), ref: refView(req), referral, history, pc, selected }));
   });

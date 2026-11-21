@@ -78,7 +78,7 @@ test('pages render (200) with strict security headers; legal pages are complete'
     const html = await home.text();
     assert.match(home.headers.get('content-security-policy'), /script-src 'self'/);
     assert.equal(home.headers.get('x-frame-options'), 'DENY');
-    for (const s of ['Buy Premium', 'Free vs Premium', '$10', '31 days', 'once every 30 days', '/resetpc', 'href="/download"', '/terms']) assert.ok(html.includes(s), s);
+    for (const s of ['Buy Premium', 'Free vs Premium', '$10', '31 days', 'No monthly limit', '/resetpc', 'href="/download"', '/terms']) assert.ok(html.includes(s), s);
     assert.ok(!/<script>|style="/.test(html), 'no inline script/style (CSP)');
     // SEO: brand in title and h1, canonical, social cards, JSON-LD, robots + sitemap
     assert.match(html, /<title>RGF21 \u2013 Windows &amp; PC Gaming Tweaks for More FPS<\/title>/);
@@ -292,7 +292,7 @@ test('site v2: SEO pages, changelog, status, 404, account dashboard', async () =
     db.setExpiry('123456789012345678', clock.t + 5 * DAY_MS, clock.t);
     db.logPayment({ discord_id: '123456789012345678', event_id: 'evt_1', kind: 'invoice:subscription_create', amount: 1000, currency: 'usd', old_expires: 0, new_expires: clock.t + 31 * DAY_MS, created_at: clock.t });
     const acct = await (await get('/account', { cookie: sessCookie() })).text();
-    for (const s of ['Payment history', 'Premium payment', '$10.00', '+31', 'PC license', 'Next reset possible', 'data-until=']) assert.ok(acct.includes(s), s);
+    for (const s of ['Payment history', 'Premium payment', '$10.00', '+31', 'PC license', 'Reset request', 'data-until=']) assert.ok(acct.includes(s), s);
     assert.match(t, /Free tweaks \(1\)/);
   });
 });

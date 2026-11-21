@@ -6,7 +6,7 @@ import path from 'node:path';
  * users:            one row per Discord user. expires_at is a Unix time in milliseconds (0 = never had Premium).
  * processed_events: every Stripe event ID we handled, so a retried/duplicated webhook is ignored.
  * payments:         an audit log of every change to someone's time.
- * users.hwid:       the hashed PC id Premium is locked to (NULL = not bound yet; /resetpc clears it).
+ * users.hwid:       the hashed PC id Premium is locked to (NULL = not bound yet; a staff-approved /resetpc clears it).
  */
 export function openDb(file) {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(path.resolve(file)), { recursive: true });
@@ -118,6 +118,25 @@ export function openDb(file) {
       last_error TEXT
     );
     CREATE INDEX IF NOT EXISTS sales_posts_pending ON sales_posts(posted_at, created_at);
+  `);
+
+  // /resetpc approval queue (src/reset-requests.js): one row per request; at most ONE pending per member.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS reset_requests (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id     TEXT NOT NULL,
+      username    TEXT,
+      hwid_prefix TEXT,
+      reason      TEXT,
+      status      TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'denied')),
+      created_at  INTEGER NOT NULL,
+      decided_by  TEXT,
+      decided_at  INTEGER,
+      channel_id  TEXT,
+      message_id  TEXT
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS reset_requests_one_pending ON reset_requests(user_id) WHERE status = 'pending';
+    CREATE INDEX IF NOT EXISTS reset_requests_user ON reset_requests(user_id, created_at);
   `);
 
   // X (@rgf2104) posts announced in #announcements (src/x-announce.js). status: seen (seeded, never posted) | queued | posted.

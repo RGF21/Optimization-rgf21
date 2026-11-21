@@ -220,7 +220,7 @@ const COMPARE = [
 ];
 const faq = (v) => [
   ['How do I activate Premium in the app?', `Buy Premium here (you sign in with Discord). Then open RGF21, go to the <b>Premium</b> page and press <b>Connect Discord</b> with the same account. If you're already connected, press <b>Re-check</b>. Premium unlocks within seconds, and the app re-checks at launch and every few hours.`],
-  ['Is Premium locked to one PC?', `Yes. Premium works on <b>1 PC</b> at a time (hardware lock). The first PC that opens RGF21 with your Discord account gets linked. New PC or reinstalled Windows? Type <code>/resetpc</code> in our Discord to move it - you can do that <b>once every ${v.resetDays} days</b>.`],
+  ['Is Premium locked to one PC?', `Yes. Premium works on <b>1 PC</b> at a time (hardware lock). The first PC that opens RGF21 with your Discord account gets linked. New PC or reinstalled Windows? Type <code>/resetpc</code> in our Discord to ask staff to move it - once they approve, the next PC you open RGF21 on gets linked. No monthly limit.`],
   ['How does billing work?', `Premium is a subscription through Stripe: <b>${esc(priceList(v))}</b>. Every plan has every feature. Each payment adds <b>${esc(daysList(v))}</b> to your account, on top of any time you still have, and the subscription renews until you cancel. Cancel anytime from <b>Manage billing</b> - you keep the days you already paid for.`],
   ...(plansV(v).length > 1 ? [['Which plan should I pick?', `They all unlock the same features. ${plansV(v).filter((p) => p.months > 1).map((p) => `<b>${esc(p.name)}</b> works out to <b>${esc(p.perMonth)}/month</b> (${p.savePct}% less than paying monthly)`).join(' and ')}. Monthly is the most flexible. To switch plan, cancel in <b>Manage billing</b>, then buy the new plan when your time runs out (or right away - time always stacks).`]] : []),
   ['Do these Windows tweaks really give more FPS?', 'They remove the things that cost frames and add input delay: background recording, power saving, driver overhead, network throttling and background apps. How much you gain depends on your PC and games, so RGF21 includes a free benchmark: run it before and after and compare.'],
@@ -331,7 +331,7 @@ ${plansV(v).map((p, k) => `<div class="plan${p.key === 'yearly' || plansV(v).len
 <p class="desc">${p.months === 1 ? 'Flexible. Pay as you go, cancel anytime.' : p.months === 12 ? `A full year of Premium, ${esc(p.saveAmount)} less than monthly.` : `Three months of Premium, ${esc(p.saveAmount)} less than monthly.`}</p>
 <div class="amount"><b>${esc(p.price)}</b><span>/ ${esc(perShort(p))}</span></div>
 <p class="permo">${p.months > 1 ? `<b>${esc(p.perMonth)}/mo</b><span class="save">save ${esc(p.saveAmount)}</span>` : '<span>Billed every month</span>'}</p>
-<ul><li><span>All ${n.total} tweaks, every page, GPU tuning and Game Profiles</span></li><li><span>${p.days} days per payment, added on top of any time left</span></li><li><span>Works on 1 PC - move it once every ${v.resetDays} days</span></li><li><span>Renews ${esc(p.every)} - cancel anytime, keep your days</span></li></ul>
+<ul><li><span>All ${n.total} tweaks, every page, GPU tuning and Game Profiles</span></li><li><span>${p.days} days per payment, added on top of any time left</span></li><li><span>Works on 1 PC - staff move it to a new PC on request</span></li><li><span>Renews ${esc(p.every)} - cancel anytime, keep your days</span></li></ul>
 ${planCta(v, u, st, p, ref)}</div>`).join('\n')}
 </div>
 ${pricingActions(v, u, st, loginReady, ref)}
@@ -528,7 +528,7 @@ ${r.published ? `<div class="row"><span>Published</span><span>${when(r.published
 // ---------------- Support ----------------
 const HELP = (v) => [
   ['Premium does not unlock in the app', 'Open the <b>Premium</b> page in RGF21 and press <b>Re-check</b>. Make sure you connected the same Discord account you bought with. Your <a href="/account">account page</a> shows whether Premium is active.'],
-  ['New PC or reinstalled Windows', `Follow the <a href="/fresh-install">fresh Windows install guide</a> if you are wiping the PC. Premium is linked to one PC: type <code>/resetpc</code> in our Discord to move it (once every ${v.resetDays} days). Need it sooner? Open a ticket.`],
+  ['New PC or reinstalled Windows', `Follow the <a href="/fresh-install">fresh Windows install guide</a> if you are wiping the PC. Premium is linked to one PC: type <code>/resetpc</code> in our Discord to ask staff to move it. You get a DM when it's approved.`],
   ['"Windows protected your PC" when I open RGF21.exe', 'Click <b>More info</b>, then <b>Run anyway</b>. See the <a href="/install">download page</a> for the full guide.'],
   ['Something feels wrong after a tweak', 'Turn the switch back off in RGF21 and apply, or use the Windows restore point RGF21 created before the change (right-click <b>Restore point first</b> in the app to open System Restore).'],
   ['Billing, refunds and cancelling', `Use <b>Manage billing</b> on <a href="/account">your account</a> or <code>/manage</code> in Discord. Read the <a href="/refund">Refund Policy</a>.`],
@@ -580,13 +580,12 @@ function historyCard(rows) {
   return `<div class="card dcard" id="history"><h2>${icon('receipt')}Payment history</h2>${body}</div>`;
 }
 function pcCard(v, st, pc) {
-  const next = pc?.resetAt ? pc.resetAt + v.resetDays * 86400000 : 0;
-  const canReset = !next || next <= (v.now || Date.now());
+  const pending = pc?.pending;
   return `<div class="card dcard" id="pc"><h2>${icon('pc')}PC license</h2><div class="status">
 <div class="row"><span>Linked PC</span><span>${st.pcLinked ? `Yes${pc?.boundAt ? ` (since ${day(pc.boundAt)})` : ''}` : 'None yet'}</span></div>
-<div class="row"><span>Last <code>/resetpc</code></span><span>${pc?.resetAt ? day(pc.resetAt) : 'Never'}</span></div>
-<div class="row"><span>Next reset possible</span><span class="${canReset ? 'ok' : ''}">${canReset ? 'Now' : day(next)}</span></div></div>
-<p class="note">${st.pcLinked ? `Premium works on one PC. New PC? Type <code>/resetpc</code> in our Discord (once every ${v.resetDays} days).` : 'Open RGF21 and connect Discord - the first PC you use gets linked.'}</p></div>`;
+<div class="row"><span>Last PC reset</span><span>${pc?.resetAt ? day(pc.resetAt) : 'Never'}</span></div>
+<div class="row"><span>Reset request</span><span class="${pending ? '' : 'ok'}">${pending ? `Waiting for staff (sent ${day(pending)})` : 'None'}</span></div></div>
+<p class="note">${st.pcLinked ? 'Premium works on one PC. New PC? Type <code>/resetpc</code> in our Discord - staff approve it and you get a DM. One request at a time, no monthly limit.' : 'Open RGF21 and connect Discord - the first PC you use gets linked.'}</p></div>`;
 }
 
 export function account(v, u, st, { flash, ref = null, referral = null, history = [], pc = null, selected = '' }) {
@@ -652,7 +651,7 @@ export function terms(v, u) {
 <li><b>Not affiliated.</b> RGF21 is an independent product and is not affiliated with, endorsed by or sponsored by Microsoft, NVIDIA, AMD, Epic Games, Valve or any game publisher. Their names are only used to describe compatibility.</li></ul>
 <h2>3. Your account</h2><p>You sign in with Discord. Premium is tied to your Discord account, and you are responsible for keeping it secure. Discord's own terms also apply. You must be old enough to use Discord in your country and, if you are under 18, have a parent's or guardian's permission to buy Premium.</p>
 <h2>4. RGF21 Premium</h2><p>Premium is sold as a subscription with ${plansV(v).length > 1 ? 'these plans' : 'one plan'}: ${plansV(v).map((p) => `<b>${esc(p.name)}</b> - ${esc(p.price)}, renews ${esc(p.every)}, each payment gives a prepaid <b>${p.days}-day Premium pass</b>`).join('; ')} (prices include any VAT that applies). Every plan unlocks the same features. The pass is added to your Discord account on top of any time you still have, and the subscription renews automatically at the end of each billing period until you cancel. Payments are processed by Stripe. If we change the price, we tell you before it applies to your next renewal, and you can cancel before then.</p>
-<h2>5. One PC at a time (HWID lock)</h2><p>Premium is for your personal use on one PC at a time. When you first unlock Premium, the app links it to a one-way hashed ID of your PC (see the Privacy Policy). To move Premium to another PC, type <code>/resetpc</code> in our Discord, which you can do once every ${v.resetDays} days. Staff can help in a ticket if your PC breaks or you reinstall Windows.</p>
+<h2>5. One PC at a time (HWID lock)</h2><p>Premium is for your personal use on one PC at a time. When you first unlock Premium, the app links it to a one-way hashed ID of your PC (see the Privacy Policy). To move Premium to another PC, type <code>/resetpc</code> in our Discord to send a reset request; staff review each request and, once approved, the next PC you sign in on gets linked. You can have one request open at a time. Staff can also help in a ticket if your PC breaks or you reinstall Windows.</p>
 <h2>6. Acceptable use</h2><ul>
 <li>Do not share, resell, rent or give away Premium, your account or Premium content.</li>
 <li>Do not try to bypass the licence check, the PC lock or the payment, and do not decompile, copy or redistribute the Premium tweak pack.</li>
