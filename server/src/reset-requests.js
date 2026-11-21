@@ -1,5 +1,6 @@
 // /resetpc approval queue: a member's PC reset is NOT applied right away. /resetpc creates a pending
-// request, the bot posts it to staff-only #staff-updates with Approve / Deny buttons, and an admin decides.
+// request, the bot posts it to the private #reset-requests channel (its own channel, never #staff-updates)
+// with exactly two buttons, Approve / Deny, and staff decide. The member gets a DM either way.
 //  - One pending request per member (partial unique index), so a second /resetpc while one waits is refused.
 //  - No monthly limit: once a request is approved or denied the member can ask again, any number of times.
 //  - Buttons survive restarts: the request id lives in the custom_id (resetpc:approve:<id> / resetpc:deny:<id>),
@@ -8,12 +9,15 @@
 //    Moderator / Admin role (same staff check as tickets).
 import { MessageFlags, PermissionFlagsBits as PF } from 'discord.js';
 import { defaultApi } from './updates.js';
-import { resolveStaffChannel } from './staff-updates.js';
+import { isNamed } from './channel-names.js';
 import { isStaff } from './tickets.js';
 import { resetPc } from './hwid.js';
 import { logHandlerError, isGoneInteraction } from './interactions.js';
 
 export const RESET_PREFIX = 'resetpc:';
+export const RESET_CHANNEL = 'reset-requests';
+export const KV_RESET_CHANNEL = 'reset_requests_channel_id';
+export const RESET_TOPIC = 'PC reset requests from /resetpc. Approve or Deny; the member gets a DM either way. Staff only; posted by the bot.';
 export const DEFAULT_OWNER_ID = '1277359242138882191';
 export const REASON_MAX = 200;
 const CRIMSON = 0xE0192B, GREEN = 0x2ECC71, GREY = 0x95A5A6;
@@ -93,8 +97,17 @@ export function requestMessage(req, { status = req.status, by = req.decided_by, 
 export function createResetRequests({ db, config, notify = async () => false, api = defaultApi, now = () => Date.now(), log = console }) {
   const store = createResetStore(db.raw);
   const ownerId = config.ownerUserId || DEFAULT_OWNER_ID;
-  const channelId = () => resolveStaffChannel({ token: config.discordToken, guildId: config.guildId,
-    channelId: config.resetRequestsChannel || config.staffUpdatesChannel, db, api });
+  /** RESETPC_REQUESTS_CHANNEL, else the id stored by scripts/create-reset-requests-channel.js, else by name. Never #staff-updates. */
+  async function channelId() {
+    if (config.resetRequestsChannel) return config.resetRequestsChannel;
+    const stored = db.getKv?.(KV_RESET_CHANNEL);
+    if (stored) return stored;
+    const ch = (await api('GET', `/guilds/${config.guildId}/channels`, { token: config.discordToken }))
+      .find?.((c) => c.type === 0 && isNamed(c, RESET_CHANNEL));
+    if (!ch) throw new Error(`#${RESET_CHANNEL} not found (run scripts/create-reset-requests-channel.js)`);
+    db.setKv?.(KV_RESET_CHANNEL, ch.id);
+    return ch.id;
+  }
 
   /** /resetpc: queue a request. Returns the ephemeral text for the member. */
   async function request({ userId, username, reason = null }) {

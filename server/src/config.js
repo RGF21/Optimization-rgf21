@@ -50,7 +50,7 @@ export function loadConfig() {
     hwidSigningKeyFile: opt('HWID_SIGNING_KEY_FILE', './data/hwid-signing-key.pem'),
     hwidTokenTtlHours: int('HWID_TOKEN_TTL_HOURS', 168),      // signed token lifetime (capped at Premium expiry)
     resetPcCooldownDays: int('RESETPC_COOLDOWN_DAYS', 30),    // UNUSED since staff approval (no monthly limit); kept so old .env files load
-    resetRequestsChannel: opt('RESETPC_REQUESTS_CHANNEL'),    // channel id for /resetpc requests; empty = #staff-updates
+    resetRequestsChannel: opt('RESETPC_REQUESTS_CHANNEL'),    // channel id of #reset-requests; empty = id stored by create-reset-requests-channel.js / found by name
     ownerUserId: opt('OWNER_USER_ID', '1277359242138882191'),   // can always approve /resetpc requests
     verifyRatePerIp: int('VERIFY_RATE_PER_IP', 20),           // per 10 minutes
     verifyRatePerUser: int('VERIFY_RATE_PER_USER', 30),       // per hour

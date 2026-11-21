@@ -17,7 +17,7 @@ function setup() {
   const dms = [];
   const notify = async (id, text) => { dms.push({ id, text }); return true; };
   const clock = { t: NOW };
-  const rr = createResetRequests({ db, config: { discordToken: 't', guildId: GUILD, staffUpdatesChannel: STAFF_CH }, notify, api, now: () => clock.t, log: { log() {}, error() {}, warn() {} } });
+  const rr = createResetRequests({ db, config: { discordToken: 't', guildId: GUILD, resetRequestsChannel: STAFF_CH }, notify, api, now: () => clock.t, log: { log() {}, error() {}, warn() {} } });
   const linked = (id) => { db.ensureUser(id, NOW); db.setExpiry(id, NOW + 30 * 86400000, NOW); db.bindHwid(id, HW, NOW); };
   return { db, rr, posts, dms, clock, linked };
 }
@@ -78,7 +78,7 @@ test('/resetpc without a linked PC does not create a request', async () => {
 test('staff post failure drops the request so the member can retry', async () => {
   const db = openDb(':memory:');
   db.ensureUser('9', NOW); db.bindHwid('9', HW, NOW);
-  const rr = createResetRequests({ db, config: { discordToken: 't', guildId: GUILD, staffUpdatesChannel: STAFF_CH }, api: async () => { throw new Error('500'); }, log: { log() {}, error() {} } });
+  const rr = createResetRequests({ db, config: { discordToken: 't', guildId: GUILD, resetRequestsChannel: STAFF_CH }, api: async () => { throw new Error('500'); }, log: { log() {}, error() {} } });
   assert.match(await rr.request({ userId: '9' }), /Couldn't send/);
   assert.equal(rr.store.pendingFor('9'), null);
 });
@@ -132,7 +132,7 @@ test('deny: keeps the PC, marks denied, DMs the member; member can ask again', a
 test('DM failure is reported to the staff member, decision still stands', async () => {
   const db = openDb(':memory:');
   db.ensureUser('7', NOW); db.bindHwid('7', HW, NOW);
-  const rr = createResetRequests({ db, config: { discordToken: 't', guildId: GUILD, staffUpdatesChannel: STAFF_CH }, api: async () => ({ id: 'm' }), notify: async () => false, log: { log() {}, error() {} } });
+  const rr = createResetRequests({ db, config: { discordToken: 't', guildId: GUILD, resetRequestsChannel: STAFF_CH }, api: async () => ({ id: 'm' }), notify: async () => false, log: { log() {}, error() {} } });
   await rr.request({ userId: '7' });
   const id = rr.store.pendingFor('7').id;
   const i = click(`resetpc:approve:${id}`, { perms: [PF.Administrator] });
@@ -151,4 +151,30 @@ test('/resetpc slash command has an optional reason and no 30-day text', () => {
   const d = commandDefinitions({ paymentMode: 'subscription', enablePortal: true }).find((x) => x.name === 'resetpc');
   assert.equal(d.options[0].name, 'reason'); assert.equal(d.options[0].required, false);
   assert.doesNotMatch(d.description, /30/);
+});
+
+test('channel: never #staff-updates; falls back to stored id, then #reset-requests by name; exactly Approve + Deny', async () => {
+  const db = openDb(':memory:');
+  db.ensureUser('7', NOW); db.bindHwid('7', HW, NOW);
+  const posts = [];
+  const api = async (method, path, { body } = {}) => {
+    if (method === 'GET') return [{ id: '111', type: 0, name: '🛠️・staff-updates' }, { id: '222', type: 0, name: '🔄・reset-requests' }];
+    posts.push({ path, body }); return { id: 'm' };
+  };
+  const rr = createResetRequests({ db, config: { discordToken: 't', guildId: GUILD, staffUpdatesChannel: '111' }, api, log: { log() {}, error() {} } });
+  await rr.request({ userId: '7' });
+  assert.equal(posts[0].path, '/channels/222/messages');
+  assert.equal(db.getKv('reset_requests_channel_id'), '222');
+  const btns = posts[0].body.components.flatMap((row) => row.components);
+  assert.deepEqual(btns.map((b) => b.label), ['Approve', 'Deny']);
+});
+
+test('channel missing: request is dropped, member told to retry (nothing goes to #staff-updates)', async () => {
+  const db = openDb(':memory:');
+  db.ensureUser('7', NOW); db.bindHwid('7', HW, NOW);
+  const posts = [];
+  const api = async (method, path) => { if (method === 'GET') return [{ id: '111', type: 0, name: 'staff-updates' }]; posts.push(path); return { id: 'm' }; };
+  const rr = createResetRequests({ db, config: { discordToken: 't', guildId: GUILD, staffUpdatesChannel: '111' }, api, log: { log() {}, error() {} } });
+  assert.match(await rr.request({ userId: '7' }), /Couldn't send/);
+  assert.equal(posts.length, 0); assert.equal(rr.store.pendingFor('7'), null);
 });

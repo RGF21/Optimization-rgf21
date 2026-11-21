@@ -12,6 +12,7 @@ import { REFERRAL_BUTTON_ID } from '../src/referral.js';
 import { STAFF_UPDATES_CHANNEL, KV_STAFF_CHANNEL } from '../src/staff-updates.js';
 import { BUGS_CHANNEL, KV_BUGS_CHANNEL, BUGS_TOPIC } from '../src/bugs.js';
 import { KV_COMMAND_LOG_CHANNEL } from '../src/command-log.js';
+import { KV_RESET_CHANNEL } from '../src/reset-requests.js';
 import { SALES_CHANNEL, KV_SALES_CHANNEL } from '../src/sales.js';
 import { SECURITY_CHANNEL, KV_SECURITY_CHANNEL } from '../src/antinuke.js';
 import { openDb } from '../src/db.js';
@@ -579,10 +580,10 @@ await api('PATCH', `/guilds/${GUILD}/channels`, [...catPositions, ...chPositions
 
 // Retire the public #help chat (tickets replace it). Never touch #open-a-ticket, #ticket-logs or TICKETS children.
 {
-  // #bugs (automatic bug reports) and #command-log are live channels now, never leftovers.
+  // #bugs (automatic bug reports), #command-log and #reset-requests are live channels now, never leftovers.
   const kdb = openDb((process.env.DATABASE_PATH || './data/premium.db').trim());
   let kept = [];
-  try { kept = [kdb.getKv(KV_BUGS_CHANNEL), kdb.getKv(KV_COMMAND_LOG_CHANNEL)]; } finally { kdb.close(); }
+  try { kept = [kdb.getKv(KV_BUGS_CHANNEL), kdb.getKv(KV_COMMAND_LOG_CHANNEL), kdb.getKv(KV_RESET_CHANNEL), (process.env.RESETPC_REQUESTS_CHANNEL || '').trim()]; } finally { kdb.close(); }
   const protectedIds = new Set([byName['open-a-ticket']?.id, byName[TICKET_LOG_CHANNEL]?.id, byName[BUGS_CHANNEL]?.id, ...kept].filter(Boolean));
   const ticketsCat = channels.find((c) => c.type === 4 && baseName(c.name) === TICKET_CATEGORY_NAME.toLowerCase());
   const leftoverNames = new Set(['help', 'support', 'bug-reports', 'bug-report', 'bug-inbox', 'staff-bug-reports', 'incoming-bugs']);
