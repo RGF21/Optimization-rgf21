@@ -630,7 +630,7 @@ export function notFound(v, u) {
 }
 
 // ---------------- Legal pages (Terms, Privacy, Refunds). Templates: have them reviewed before relying on them. ----------------
-const UPDATED = 'Last updated: 18 November 2026';
+const UPDATED = 'Last updated: 21 November 2026';
 const OPERATOR = 'Rafael Gonçalves Fernandes';
 const doc = (v, u, title, path, desc, html) => layout(v, u, { title, path, desc, body: `<article class="doc"><h1>${title}</h1><p class="meta">${UPDATED}</p>${html}</article>` });
 const contactLine = (v) => `${v.legalEmail ? `by email at <a href="mailto:${esc(v.legalEmail)}">${esc(v.legalEmail)}</a> or ` : ''}by opening a ticket in our <a href="${inviteHref(v)}">Discord server</a> (channel <b>#open-a-ticket</b>)`;
@@ -678,7 +678,8 @@ export function privacy(v, u) {
 <li><b>PC link (HWID hash):</b> a one-way hashed ID of the PC Premium is linked to, and when it was linked or reset. The hash cannot be turned back into your hardware details. Used to enforce one PC per subscription. <i>Basis: contract and our legitimate interest in preventing licence sharing (Art. 6(1)(f)).</i></li>
 <li><b>Referrals:</b> who referred whom, the discount used and the reward given. <i>Basis: contract.</i></li>
 <li><b>Support tickets:</b> what you write in a ticket, and a transcript saved for staff when it is closed. <i>Basis: contract and legitimate interest.</i></li>
-<li><b>Server and security logs:</b> IP address, time, the page or API called and the browser or app version, for security, abuse prevention and rate limiting. The app also contacts our server to check for updates. <i>Basis: legitimate interest.</i></li></ul>
+<li><b>Server and security logs:</b> IP address, time, the page or API called and the browser or app version, for security, abuse prevention and rate limiting. The app also contacts our server to check for updates. <i>Basis: legitimate interest.</i></li>
+<li><b>Automatic bug reports (app):</b> when something in the app fails (a crash, a tweak or install that fails, a download that fails its security check), the app sends a short report: app version, Windows build, which part failed, the error message and the last 40 lines of the app's activity log. Your Windows user name, PC name and user folders are removed on your PC before sending, and our server removes e-mail addresses, IP addresses, tokens, keys and IDs again before storing it. Your Discord user ID is added only if you are signed in to the app. At most 5 reports per app session. Reports are grouped by error and shown to our staff to fix bugs; we do not store your IP address with them. You can turn this off at any time in the app under Settings, "Send automatic bug reports" (on by default). <i>Basis: legitimate interest in finding and fixing errors (Art. 6(1)(f)).</i></li></ul>
 <p>The RGF21 app itself does not upload your files, game data or browsing history. Tweak settings are stored locally on your PC.</p>
 <h2>3. Cookies</h2><p>We only use cookies that are needed for the site to work: a sign-in cookie (7 days), a short cookie for the Discord login step (10 minutes) and, if you open a referral link, a referral cookie (30 days). No advertising, analytics or tracking cookies, so no cookie banner is needed.</p>
 <h2>4. Who processes your data</h2><ul>
@@ -691,7 +692,8 @@ export function privacy(v, u) {
 <li>Account, Premium, PC link and referral data: while you use RGF21, and deleted 24 months after your last Premium pass ended or your last sign-in, whichever is later. You can ask for earlier deletion.</li>
 <li>Payment and invoice records: 10 years, as required by Luxembourg accounting law.</li>
 <li>Support ticket transcripts: 12 months after the ticket is closed.</li>
-<li>Server logs: up to 14 days, unless needed longer to investigate abuse.</li></ul>
+<li>Server logs: up to 14 days, unless needed longer to investigate abuse.</li>
+<li>Bug reports: 12 months after the same error was last reported, then deleted automatically.</li></ul>
 <h2>6. Your rights</h2><p>You have the right to access, correct, delete, restrict or object to the processing of your data, and to data portability. To use them, contact us ${contactLine(v)}; we answer within one month. Deleting your data ends Premium on your account. You can also complain to a data protection authority, in Luxembourg the <a href="https://cnpd.public.lu/" rel="noopener">Luxembourg data protection authority (CNPD)</a>, or the authority where you live.</p>
 <h2>7. Children</h2><p>RGF21 is not meant for children under the minimum age to use Discord in their country.</p>
 <h2>8. Changes</h2><p>We update this policy when what we do changes. The date at the top shows the latest version.</p>`);

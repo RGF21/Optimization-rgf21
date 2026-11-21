@@ -73,6 +73,8 @@ $PremiumReconfirmMinutes = 10   # applying a Premium tweak re-checks with the bo
 
 # Privacy: the app never sends your PC specs, location or Windows user anywhere. For Premium it sends
 # only your Discord sign-in token and a one-way hash of this PC's ids (not the ids) to $PremiumApiUrl.
+# Automatic bug reports (Settings, on by default): when something fails, a short redacted report (app
+# version, Windows build, the error, the last 40 log lines) goes to $BugReportUrl - see Send-BugReport.
 
 # Premium: without it only the basic pages open; a license key unlocks every page. Keys are signed
 # offline with a private key (build\tools\cali-license.ps1); the app holds only the matching PUBLIC
@@ -1564,6 +1566,94 @@ function Set-LogoImages {
 $DataDir = Join-Path $env:LOCALAPPDATA 'cali tweaks'
 if (-not (Test-Path $DataDir)) { New-Item -ItemType Directory -Path $DataDir -Force | Out-Null }
 $logFile = Join-Path $DataDir 'activity.log'
+
+# --- Automatic bug reports -------------------------------------------------------------------
+# When something that should work fails (a crash, a tweak or install that fails, a download that fails
+# its security check, the tweak packs not loading, the wallpaper), the app sends a short report to
+# $BugReportUrl so it can be fixed: app version, Windows build, which part failed, the error and the
+# last 40 lines of the activity log, with your Windows user name, PC name and user folders removed
+# first (the server removes e-mails, IPs, tokens and ids again). Your Discord id is added only when you
+# are signed in. It runs in the background with a 5 second timeout and never blocks or slows the app,
+# sends at most $BugReportMax reports per session and each problem only once. Off in Settings
+# ("Send automatic bug reports").
+$BugReportUrl = 'https://bot.rgf21.com/api/bug-report'
+$BugReportMax = 5
+$SettingsFile = Join-Path $DataDir 'settings.json'
+function Get-AppSetting([string]$Name, $Default) {
+    try { $j = Get-Content -LiteralPath $SettingsFile -Raw -ErrorAction Stop | ConvertFrom-Json; if ($null -ne $j.$Name) { return $j.$Name } } catch { }
+    $Default
+}
+function Set-AppSetting([string]$Name, $Value) {
+    $h = [ordered]@{}
+    try { $j = Get-Content -LiteralPath $SettingsFile -Raw -ErrorAction Stop | ConvertFrom-Json; foreach ($pr in $j.PSObject.Properties) { $h[$pr.Name] = $pr.Value } } catch { }
+    $h[$Name] = $Value
+    try { [IO.File]::WriteAllText($SettingsFile, ($h | ConvertTo-Json -Compress), [Text.Encoding]::ASCII) } catch { }
+}
+$script:BugReportsOn = $true
+try { $script:BugReportsOn = [bool](Get-AppSetting 'BugReports' $true) } catch { }
+$script:BugSent = @{}
+$script:BugJobs = New-Object Collections.ArrayList
+# Removes this PC's user name, PC name and user folders before anything leaves the PC.
+function Protect-BugText([string]$Text) {
+    if (-not $Text) { return '' }
+    $t = $Text -replace '(?i)([a-z]:\\users\\)[^\\/:*?"<>|\r\n]+', '$1%USERNAME%'
+    foreach ($v in @($env:USERNAME, $env:COMPUTERNAME, $env:USERDOMAIN) | Where-Object { $_ -and $_.Length -ge 3 }) {
+        $t = $t -replace [regex]::Escape($v), '%USER%'
+    }
+    try { $dn = [string](Get-Variable DiscordName -Scope Script -ValueOnly -ErrorAction Stop); if ($dn.Length -ge 3) { $t = $t -replace [regex]::Escape($dn), '%NAME%' } } catch { }
+    $t
+}
+$bugReportScript = {
+    param([string]$Url, [string]$Json)
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $bytes = [Text.Encoding]::UTF8.GetBytes($Json)
+        $rq = [Net.HttpWebRequest]::Create($Url)
+        $rq.Method = 'POST'; $rq.ContentType = 'application/json'; $rq.Timeout = 5000; $rq.ReadWriteTimeout = 5000
+        $rq.UserAgent = 'RGF21-bug-report'; $rq.ContentLength = $bytes.Length
+        $st = $rq.GetRequestStream(); $st.Write($bytes, 0, $bytes.Length); $st.Close()
+        $rq.GetResponse().Close()
+    } catch { }
+}
+# Fire and forget: never throws, never waits.
+function Send-BugReport([string]$Component, [string]$Action, [string]$Message, [string]$Stack = '') {
+    try {
+        if (-not $script:BugReportsOn -or -not $BugReportUrl -or -not $Message) { return }
+        foreach ($j in @($script:BugJobs)) { if ($j.H.IsCompleted) { try { $j.PS.Dispose() } catch { }; $script:BugJobs.Remove($j) } }
+        if ($script:BugSent.Count -ge $BugReportMax) { return }
+        $first = ([string]$Stack -split "`n" | Where-Object { $_.Trim() } | Select-Object -First 1)
+        $key = '{0}|{1}|{2}' -f $Component, ($Message -replace '\d+', '#'), $first
+        if ($script:BugSent.ContainsKey($key)) { return }
+        $script:BugSent[$key] = Get-Date
+        $tail = ''
+        try { $tail = (Get-Content -LiteralPath $logFile -Tail 40 -ErrorAction Stop) -join "`n" } catch { }
+        $build = ''
+        try { $cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction Stop; $build = ('{0}.{1} {2}' -f $cv.CurrentBuild, $cv.UBR, $cv.DisplayVersion).Trim() } catch { }
+        $body = [ordered]@{
+            appVersion = [string]$AppVersion; windowsBuild = $build; component = $Component
+            action = (Protect-BugText $Action); errorMessage = (Protect-BugText $Message)
+            stack = (Protect-BugText ([string]$Stack)); logTail = (Protect-BugText $tail)
+        }
+        if ($body.errorMessage.Length -gt 1000) { $body.errorMessage = $body.errorMessage.Substring(0, 1000) }
+        if ($body.stack.Length -gt 4000) { $body.stack = $body.stack.Substring(0, 4000) }
+        if ($body.logTail.Length -gt 6000) { $body.logTail = $body.logTail.Substring($body.logTail.Length - 6000) }
+        try {
+            $du = Get-Variable DiscordUser -Scope Script -ValueOnly -ErrorAction Stop
+            if ($script:DiscordToken -and $du -and $du.id) { $body.discordId = [string]$du.id }
+        } catch { }
+        $json = $body | ConvertTo-Json -Compress
+        $ps = [PowerShell]::Create()
+        [void]$ps.AddScript($bugReportScript.ToString()).AddArgument($BugReportUrl).AddArgument($json)
+        [void]$script:BugJobs.Add(@{ PS = $ps; H = $ps.BeginInvoke() })
+    } catch { }
+}
+# "Name: error" lines from a job's failed list -> one report each (dedupe and the cap still apply).
+function Send-FailedReports([string]$Component, $Failed) {
+    foreach ($f in @($Failed)) {
+        $f = [string]$f; $i = $f.IndexOf(': ')
+        if ($i -gt 0) { Send-BugReport $Component $f.Substring(0, $i) $f.Substring($i + 2) } else { Send-BugReport $Component '' $f }
+    }
+}
 $sensorDir = Join-Path $DataDir 'sensors'   # cached LibreHardwareMonitor DLLs for the live monitor
 $wizardFlag = Join-Path $DataDir 'setup-guide-done.txt'   # set once the beginner guide is finished or skipped
 # Gaming session: which background apps to pause while a game runs, and whether to do it automatically.
@@ -2070,7 +2160,7 @@ function Complete-PackFetch($r) {
     $script:PackFetch = $null
     if ($r.State -eq 'ok') {
         try { Import-PremiumPack ([string]$r.Plain) }
-        catch { $script:PackState = 'error'; Write-UiLog "Premium couldn't be loaded: $($_.Exception.Message)" }
+        catch { $script:PackState = 'error'; Write-UiLog "Premium couldn't be loaded: $($_.Exception.Message)"; Send-BugReport 'Premium pack' 'load' $_.Exception.Message $_.ScriptStackTrace }
     } elseif ($r.State -eq 'denied') {
         $script:PackState = 'denied'
         Write-UiLog 'The server did not confirm Premium for this PC.'
@@ -2866,7 +2956,7 @@ function Show-FreePackLoader {
             $st.Fetch = $null
             if ($r.State -eq 'ok') {
                 try { $script:FreePack = Open-FreePack ([string]$r.Plain); $w.Close(); return }
-                catch { & $show 'error' 'Security check failed' "The download from rgf21.com didn't pass RGF21's security check, so it wasn't used. Try again in a moment; if it keeps happening, get help in our Discord."; return }
+                catch { Send-BugReport 'Free pack' 'security check' $_.Exception.Message $_.ScriptStackTrace; & $show 'error' 'Security check failed' "The download from rgf21.com didn't pass RGF21's security check, so it wasn't used. Try again in a moment; if it keeps happening, get help in our Discord."; return }
             }
             $st.Relogin = ($r.State -eq 'denied' -and @('invalid_token', 'no_token') -contains [string]$r.Error)
             $ui.RetryBtn.Content = $(if ($st.Relogin) { 'Sign in again' } else { 'Try again' })
@@ -2875,7 +2965,7 @@ function Show-FreePackLoader {
                 'limited' { & $show 'error' 'Too many tries' 'RGF21 was opened too often in a short time. Wait a minute, then try again.' }
                 'denied'  { if ($st.Relogin) { & $show 'error' 'Sign in again' 'Your Discord sign-in has run out or was removed. Sign in again to keep using RGF21.' }
                             else { & $show 'error' "RGF21 couldn't load" "The server refused this PC ($($r.Error)). Try again, or get help in our Discord." } }
-                default   { & $show 'error' "RGF21 couldn't load" "Something went wrong on our side ($($r.Code) $($r.Error)). Try again in a moment." }
+                default   { Send-BugReport 'Free pack' 'download' ("Server error {0} {1}" -f $r.Code, $r.Error); & $show 'error' "RGF21 couldn't load" "Something went wrong on our side ($($r.Code) $($r.Error)). Try again in a moment." }
             }
         }
     }
@@ -2982,6 +3072,7 @@ $Pages = @(
     @{ Id = 'Restore';        Type = 'restore';  Glyph = 0xE81C; Title = 'Restore points';     Tab = 'More';     Pill = 'Restore';         Premium = $true; Desc = 'Put Windows back the way it was at an earlier point. Restoring undoes settings, drivers and programs changed since then and restarts your PC; your own files are not touched.' }
     @{ Id = 'Tools';          Type = 'tools';    Glyph = 0xE90F; Title = 'Tools';              Tab = 'More';     Pill = 'Tools';           Premium = $true; Desc = 'One-click maintenance, restore points and profiles.' }
     @{ Id = 'Drivers';        Type = 'drivers';  Glyph = 0xE950; Title = 'Drivers';            Tab = 'More';     Pill = 'Drivers';         Desc = 'See your graphics, network and device drivers, how old they are, and open the official place to update them. This status page doesn''t download drivers; an optional automatic NVIDIA install lives on the Install page.' }
+    @{ Id = 'Settings';       Type = 'settings'; Glyph = 0xE713; Title = 'Settings';           Tab = 'More';     Pill = 'Settings';        Desc = 'App settings: automatic bug reports and privacy.' }
     @{ Id = 'Activate';       Type = 'activate'; Glyph = 0xE785; Title = 'Premium';            Tab = 'More';     Pill = 'Premium';         Desc = 'Unlock every page: Premium turns on automatically when your Discord account has it, or enter a license key. Check your status here.' }
 )
 # Game Profiles (the old Fortnite page) always shows: it lists the supported games installed here.
@@ -4713,7 +4804,10 @@ function Start-WallpaperJob([string]$Mode) {
         try { $script:WpPs.Dispose() } catch { }
         $script:WpBusy = $false
         if ($res) { foreach ($l in @($res.Log)) { if ($l) { Write-UiLog $l } } }
-        if ($res -and $res.Ok) { Show-Toast $res.Msg 'ok' } else { Show-Toast $(if ($res) { $res.Msg } else { 'Wallpaper change failed.' }) 'warn' }
+        if ($res -and $res.Ok) { Show-Toast $res.Msg 'ok' } else {
+            Show-Toast $(if ($res) { $res.Msg } else { 'Wallpaper change failed.' }) 'warn'
+            Send-BugReport 'Wallpaper' 'wallpaper' $(if ($res -and $res.Msg) { [string]$res.Msg } else { 'Wallpaper change failed.' })
+        }
         if ($script:Page -eq 'Overview') { Show-Page 'Overview' }
     })
     $script:WpTimer.Start()
@@ -5314,6 +5408,42 @@ function New-PremiumHero($St) {
     }
     $card.Child = $g
     $card
+}
+
+# Settings page (free): automatic bug reports on/off, and what they contain.
+function New-SettingsContent {
+    $panel = New-Object Windows.Controls.StackPanel
+    [void]$panel.Children.Add((New-SectionTitle 'Privacy'))
+    $card = New-Card
+    $g = New-Columns 'Auto', 'Star', 'Auto'
+    $badge = New-IconBadge 0xEBE8 '#FF8D96' '#2A1115' 38
+    $badge.Margin = Th 0 0 16 0
+    [void]$g.Children.Add($badge)
+    $sp = New-Object Windows.Controls.StackPanel
+    $sp.VerticalAlignment = 'Center'
+    [Windows.Controls.Grid]::SetColumn($sp, 1)
+    [void]$sp.Children.Add((New-Text 'Send automatic bug reports' 14.5 '#F4F4F5' -Bold))
+    $d = New-Text 'When something fails (a crash, a tweak or install that fails, a download that fails its security check), RGF21 sends a short report so we can fix it: app version, Windows build, what failed, the error and the last lines of the activity log. Your Windows user name, PC name and folders are removed first; your Discord id is added only when you are signed in. No PC specs, files or location. At most 5 per session.' 13 '#93939C' -Wrap
+    $d.Margin = Th 0 3 0 0
+    [void]$sp.Children.Add($d)
+    [void]$g.Children.Add($sp)
+    $cb = New-Object Windows.Controls.CheckBox
+    $cb.Style = $window.FindResource('Toggle')
+    $cb.IsChecked = [bool]$script:BugReportsOn
+    $cb.VerticalAlignment = 'Center'; $cb.Margin = Th 16 0 0 0
+    $cb.Add_Click({
+        param($s, $e)
+        $script:BugReportsOn = [bool]$s.IsChecked
+        Set-AppSetting 'BugReports' $script:BugReportsOn
+        Write-UiLog $(if ($script:BugReportsOn) { 'Automatic bug reports: on' } else { 'Automatic bug reports: off' })
+        Show-Toast $(if ($script:BugReportsOn) { 'Automatic bug reports are on. Thanks for helping fix RGF21.' } else { 'Automatic bug reports are off.' }) 'info'
+    })
+    [Windows.Controls.Grid]::SetColumn($cb, 2)
+    [void]$g.Children.Add($cb)
+    $card.Child = $g
+    [void]$panel.Children.Add($card)
+    [void]$panel.Children.Add((New-ActionCard 0xE8A7 'Privacy policy' 'What RGF21 sends, why, and how long it is kept.' 'Open' { try { Start-Process 'https://rgf21.com/privacy' } catch { } }))
+    $panel
 }
 
 function New-ActivateContent {
@@ -6183,6 +6313,7 @@ function Show-Page([string]$Id) {
         'laptoppower' { [void]$ContentPanel.Children.Add((New-LaptopPowerContent)) }
         'drivers'  { [void]$ContentPanel.Children.Add((New-DriversContent)) }
         'activate' { [void]$ContentPanel.Children.Add((New-ActivateContent)) }
+        'settings' { [void]$ContentPanel.Children.Add((New-SettingsContent)) }
         'presets'  { [void]$ContentPanel.Children.Add((New-PresetsContent)) }
         'benchmark' { [void]$ContentPanel.Children.Add((New-BenchmarkContent)) }
         default    { Add-TweakSections $Id $p }
@@ -6990,7 +7121,7 @@ function Start-Work([string]$Mode, [hashtable]$Changes = @{}, [bool]$RestorePoin
 }
 
 function Complete-Work {
-    try { [void]$script:Job.PS.EndInvoke($script:Job.Handle) } catch { Write-UiLog "Error: $($_.Exception.Message)" }
+    try { [void]$script:Job.PS.EndInvoke($script:Job.Handle) } catch { Write-UiLog "Error: $($_.Exception.Message)"; Send-BugReport 'Job' ([string]$script:Job.Mode) $_.Exception.Message $_.ScriptStackTrace }
     $script:Job.PS.Dispose(); $script:Job.RS.Dispose()
     $mode = $script:Job.Mode
     $jobAction = [string]$script:Job.ActionId
@@ -7052,6 +7183,7 @@ function Complete-Work {
     if ($mode -eq 'action') {
         $kind = 'ok'
         if ($script:LastJobMessage -match 'FAILED|Error|Could not|couldn') { $kind = 'warn' }
+        if ($kind -eq 'warn' -and $script:LastJobMessage -match 'FAILED|Error') { Send-BugReport 'Action' $jobAction $script:LastJobMessage }
         Show-Toast $script:LastJobMessage $kind
         if ($jobAction -eq 'premium-undo' -and $kind -eq 'ok') {
             Set-PremiumChangesMark 'undone'
@@ -7074,6 +7206,7 @@ function Complete-Work {
         if ($restart) { $msg += "`n`n" + (T 'Restart your PC to finish applying everything.') }
         elseif ($signout) { $msg += "`n`n" + (T 'Sign out and back in to finish applying everything.') }
         Write-UiLog ('Done: {0} applied, {1} failed.' -f $sync.Ok, $failed.Count)
+        if ($failed) { Send-FailedReports 'Apply' $failed }
         if ($restart -or $signout) {
             if ($restart) { $RestartText.Text = 'Restart your PC to finish applying your changes.' }
             else { $RestartText.Text = 'Sign out or restart to finish applying your changes.' }
@@ -7086,6 +7219,7 @@ function Complete-Work {
         $msg = T ('{0} item(s) installed.' -f $sync.Ok)
         if ($failed) { $msg += "`n`n{0} had a problem:`n- {1}" -f $failed.Count, ($failed -join "`n- ") }
         Write-UiLog ('Install finished: {0} done, {1} failed.' -f $sync.Ok, $failed.Count)
+        if ($failed) { Send-FailedReports 'Install' $failed }   # includes ExitLag download / signature failures
         $t = 'Installed'
         if ($failed) { $t = 'Done, with some problems' }
         Show-Dialog $t $msg
@@ -7611,6 +7745,9 @@ $window.Add_PreviewKeyDown({
 $window.Dispatcher.Add_UnhandledException({
     param($s, $e)
     Write-UiLog "Error: $($e.Exception.Message)"
+    $ex = $e.Exception; $st = [string]$ex.StackTrace
+    try { if ($ex.ErrorRecord -and $ex.ErrorRecord.ScriptStackTrace) { $st = [string]$ex.ErrorRecord.ScriptStackTrace + "`n" + $st } } catch { }
+    Send-BugReport 'App' 'unhandled error' ('{0}: {1}' -f $ex.GetType().Name, $ex.Message) $st
     $e.Handled = $true
 })
 $window.Add_Closing({

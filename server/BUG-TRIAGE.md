@@ -1,0 +1,77 @@
+# RGF21 bug reports - triage
+
+Live since 21 Nov 2026 (server deploy + app 4.4.0).
+
+## How reports flow
+1. **App (4.4.0+)** - `Send-BugReport` in `rgf21.cmd` sends a background POST (5 s timeout, never blocks the UI,
+   max 5 per session, each problem once per session) when:
+   - an unhandled UI error happens (`Dispatcher.UnhandledException`)       -> component `App`
+   - a tweak fails to apply (each `Name: error` of the result)              -> `Apply`
+   - an install fails (incl. ExitLag download / Authenticode signature)     -> `Install`
+   - a Tools action ends with FAILED/Error                                  -> `Action`
+   - the free pack fails its security check or the server errors            -> `Free pack`
+   - the Premium pack can't be loaded                                       -> `Premium pack`
+   - a background job crashes (EndInvoke error)                             -> `Job`
+   - the wallpaper set/restore fails                                        -> `Wallpaper`
+   Off switch: Settings page (More tab) > "Send automatic bug reports" (default ON), saved in
+   `%LOCALAPPDATA%\cali tweaks\settings.json` as `{"BugReports":false}`.
+   The app removes the Windows user name, PC name, user folders and Discord display name first. It adds
+   `discordId` only when signed in.
+   App *updates* themselves are done by the launcher (RGF21.exe 1.1.2), which has no reporter yet.
+2. **Server** - `POST https://bot.rgf21.com/api/bug-report` (src/bugs.js):
+   - JSON body, max 32 KB.
+   - Fields: appVersion (required, `4.4.0` style), windowsBuild, component, action, errorMessage (required),
+     stack, logTail, discordId (optional, shown as *unverified*).
+   - Caps: error 1000 chars, stack 4000, log tail at most 40 lines of 300 chars and 6000 chars in total.
+   - Redaction again on the server: user folders, e-mails, IPv4/IPv6, MACs, SIDs, Discord and Bearer tokens,
+     Stripe keys, CALIP1 tokens, license keys, GUIDs, long hex, 17-20 digit ids, `key=value` secrets.
+   - Rate limits: 10 per 10 min per IP, 300 per hour in total. Answers 202 `{ok,id}`, 400 `{error}` or 429.
+     The IP is never stored.
+   - Dedupe in SQLite table `bug_reports` (data/premium.db):
+     - fingerprint = sha256(version | component | normalised error | top stack frame), first 16 hex.
+     - Numbers, paths and GUIDs are normalised so the same bug groups together.
+     - Each row keeps count, first_seen and last_seen.
+     - `sig` = the same fingerprint without the version, to link one bug across versions.
+3. **Discord #bugs** (`🐞・bugs`, id 1573729555980750871, STAFF category, same permissions as #staff-updates).
+   The bot posts a compact embed:
+   - **New bug**: the first report of a fingerprint.
+   - **Repeat**: every 10th report, or the first report more than 24 h after the last post.
+   - **Regression**: a bug marked fixed in X shows up again from version X or newer, either as the same
+     fingerprint or the same `sig` in a newer version.
+
+   The bot posts at most 30 per hour. Failed posts are retried every 5 min. Posts are queued while the bot
+   is offline.
+4. **Retention**: rows are deleted 12 months after `last_seen` (daily purge; stated on rgf21.com/privacy).
+
+## Triage commands (on the VPS)
+```sh
+ssh -i ~/.ssh/rgf21_vps root@45.140.201.153
+cd /opt/cali-premium-bot
+sudo -u calibot node scripts/bugs.js --open --json          # open bugs, newest first (read-only)
+sudo -u calibot node scripts/bugs.js --open                 # same, one line each
+sudo -u calibot node scripts/bugs.js --show <fp>            # full row: stack, log tail, counts
+sudo -u calibot node scripts/bugs.js --mark-fixed <fp> --in 4.4.1 --note "what was fixed"
+sudo -u calibot node scripts/bugs.js --reopen <fp>
+sudo -u calibot node scripts/bugs.js --ignore <fp>          # not a bug / won't fix
+sudo -u calibot node scripts/bugs.js --fixed | --ignored | --all  [--limit N] [--json]
+```
+`<fp>` is the 16-hex fingerprint shown in the #bugs embed footer. A unique prefix of at least 6 characters
+also works.
+
+## Loop to "always fix them"
+1. Run `--open --json`. Sort by count / last_seen. Use `--show <fp>` for the stack and log tail.
+2. Reproduce and fix:
+   - App bugs: in app/rgf21.cmd.
+   - Free tweaks: in free/engine.ps1, which hot-reloads with no release.
+   - Premium: in premium/.
+3. Ship the fix:
+   - App: publish the release (`scripts/publish-release.js`).
+   - Pack: update the pack (`npm run validate-pack`).
+4. `--mark-fixed <fp> --in <version that contains the fix>`. If it comes back on that version or newer,
+   #bugs shows **Regression** and the bug is open again.
+5. For pack-only fixes (no new app version), mark fixed in the *current* app version. If the bug happens
+   again on that version, #bugs shows a regression.
+
+## Off switches
+- Server: `BUG_REPORTS=off` in .env, then restart. The endpoint answers 404 and no posts are made.
+- Tuning: `BUG_RATE_PER_IP`, `BUG_RATE_GLOBAL`, `BUG_POSTS_PER_HOUR`, `BUGS_CHANNEL` (channel id override).

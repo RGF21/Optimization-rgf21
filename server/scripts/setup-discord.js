@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import { IDS as SUPPORT_IDS, openTicketComponents, CATEGORIES as TICKET_CATEGORIES, TICKET_CATEGORY_NAME, TICKET_LOG_CHANNEL } from '../src/tickets.js';
 import { REFERRAL_BUTTON_ID } from '../src/referral.js';
 import { STAFF_UPDATES_CHANNEL, KV_STAFF_CHANNEL } from '../src/staff-updates.js';
+import { BUGS_CHANNEL, KV_BUGS_CHANNEL, BUGS_TOPIC } from '../src/bugs.js';
 import { SALES_CHANNEL, KV_SALES_CHANNEL } from '../src/sales.js';
 import { SECURITY_CHANNEL, KV_SECURITY_CHANNEL } from '../src/antinuke.js';
 import { openDb } from '../src/db.js';
@@ -307,6 +308,7 @@ const LAYOUT = [
     { name: 'pc-information', emoji: '🖥️', access: 'staff', existingOnly: true, topic: 'PC information log (webhook). Staff only.' },
     { name: STAFF_UPDATES_CHANNEL, emoji: '🛠️', access: 'staffReadonly', slowmode: 0, topic: 'Every change, right away and in full: app releases (notes, hashes, launcher), exact Premium pack changes and server deploys. Read-only; posted by the bot.' },
     { name: SALES_CHANNEL, emoji: '💰', access: 'staffReadonly', slowmode: 0, topic: 'Every Premium purchase, renewal, refund and cancellation, right away (one post per Stripe event). No card or email details. Read-only; posted by the bot.' },
+    { name: BUGS_CHANNEL, emoji: '🐞', access: 'staffReadonly', slowmode: 0, topic: BUGS_TOPIC },
     { name: SECURITY_CHANNEL, emoji: '🛡️', access: 'staffReadonly', slowmode: 0, topic: 'Anti-nuke alerts: who hit a limit, what the bot removed and what it restored. Read-only; posted by the bot.' },
     { name: TICKET_LOG_CHANNEL, emoji: '🧾', access: 'staff', slowmode: 0, topic: 'Closed ticket transcripts and ticket notes (posted by the bot). Staff only.' },
   ] },
@@ -538,6 +540,11 @@ for (const [ci, cat] of LAYOUT.entries()) {
 if (byName[STAFF_UPDATES_CHANNEL]) {
   const sdb = openDb((process.env.DATABASE_PATH || './data/premium.db').trim());
   try { if (sdb.getKv(KV_STAFF_CHANNEL) !== byName[STAFF_UPDATES_CHANNEL].id) { sdb.setKv(KV_STAFF_CHANNEL, byName[STAFF_UPDATES_CHANNEL].id); log('stored', STAFF_UPDATES_CHANNEL, 'channel id'); } } finally { sdb.close(); }
+}
+// Same for #bugs (BUGS_CHANNEL in .env still wins).
+if (byName[BUGS_CHANNEL] && !String(byName[BUGS_CHANNEL].id).startsWith('dry-')) {
+  const sdb = openDb((process.env.DATABASE_PATH || './data/premium.db').trim());
+  try { if (sdb.getKv(KV_BUGS_CHANNEL) !== byName[BUGS_CHANNEL].id) { sdb.setKv(KV_BUGS_CHANNEL, byName[BUGS_CHANNEL].id); log('stored', BUGS_CHANNEL, 'channel id'); } } finally { sdb.close(); }
 }
 // Same for #sales (SALES_CHANNEL in .env still wins).
 if (byName[SALES_CHANNEL] && !String(byName[SALES_CHANNEL].id).startsWith('dry-')) {

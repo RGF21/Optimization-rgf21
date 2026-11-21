@@ -342,6 +342,8 @@ export function openDb(file) {
     allUpdates: (limit = 200) => db.prepare('SELECT id, kind, version, notes, lines, created_at FROM update_queue ORDER BY created_at DESC, id DESC LIMIT ?').all(limit)
       .map((r) => ({ ...r, lines: (() => { try { return JSON.parse(r.lines || '[]'); } catch { return []; } })() })),
     transaction: (fn) => db.transaction(fn),
+    /** The better-sqlite3 handle, for modules that own their tables (src/bugs.js). */
+    raw: db,
     close: () => db.close(),
   };
   return api;

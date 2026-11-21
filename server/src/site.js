@@ -119,7 +119,7 @@ export function mountSite(app, { db, stripe, config, sessionKey, fetchImpl: rawF
   router.get('/robots.txt', (_req, res) => res.type('text/plain').send(
     `User-agent: *\nAllow: /\nAllow: /favicon.ico\nAllow: /assets/\nDisallow: /auth/\nDisallow: /account\nDisallow: /api/\nDisallow: /success\nDisallow: /buy\nDisallow: /releases/\nSitemap: ${siteUrl}/sitemap.xml\n`));
   const SITEMAP_LASTMOD = new Date().toISOString().slice(0, 10);   // the day this build started
-  const LEGAL_LASTMOD = '2026-11-17';
+  const LEGAL_LASTMOD = '2026-11-21';
   router.get('/sitemap.xml', (_req, res) => {
     // Pages that change with each release get the release date (or the build day, whichever is newer).
     const rel = view.release?.published ? new Date(view.release.published).toISOString().slice(0, 10) : '';

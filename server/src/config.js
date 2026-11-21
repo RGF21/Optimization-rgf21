@@ -99,5 +99,11 @@ export function loadConfig() {
     },                     // channel id of #sales; empty = id stored by setup-discord.js / found by name
     staffUpdatesChannel: opt('STAFF_UPDATES_CHANNEL'),      // channel id of #staff-updates; empty = id stored by setup-discord.js / found by name
     referralLogChannel: opt('REFERRAL_LOG_CHANNEL'),         // channel id; empty = first staff log channel found by name
+    // Automatic bug reports from the app -> staff-only #bugs (src/bugs.js). BUG_REPORTS=off disables the endpoint.
+    bugReports: String(process.env.BUG_REPORTS || 'on').trim().toLowerCase() !== 'off',
+    bugsChannel: opt('BUGS_CHANNEL'),                        // channel id of #bugs; empty = id stored by create-bugs-channel.js / found by name
+    bugRatePerIp: int('BUG_RATE_PER_IP', 10),                // reports per 10 minutes per IP
+    bugRateGlobal: int('BUG_RATE_GLOBAL', 300),              // reports per hour, all IPs together
+    bugPostsPerHour: int('BUG_POSTS_PER_HOUR', 30),          // #bugs posts per hour (the rest waits)
   };
 }

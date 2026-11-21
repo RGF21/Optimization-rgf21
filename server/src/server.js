@@ -10,7 +10,7 @@ const page = (title, text) => `<!doctype html><html><head><meta charset="utf-8">
 /**
  * @param {{stripe: import('stripe').Stripe, webhookSecret: string, handleEvent: (e:any)=>Promise<any>}} opts
  */
-export function createApp({ stripe, webhookSecret, handleEvent, verify, pack, freePack, mountSite }) {
+export function createApp({ stripe, webhookSecret, handleEvent, verify, pack, freePack, bugReport, mountSite }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 'loopback');
@@ -56,6 +56,13 @@ export function createApp({ stripe, webhookSecret, handleEvent, verify, pack, fr
     // Free pack (free tweaks and tools, 4.3.9+): any signed-in Discord user, sealed per request.
     app.post('/api/free/pack', express.json({ limit: '8kb' }), (req, res, next) => {
       Promise.resolve(freePack(req, res)).catch(next);
+    });
+  }
+
+  if (bugReport) {
+    // Automatic bug reports from the app (src/bugs.js): anonymous, rate limited, redacted, deduplicated.
+    app.post('/api/bug-report', express.json({ limit: '32kb' }), (req, res, next) => {
+      Promise.resolve(bugReport(req, res)).catch(next);
     });
   }
 

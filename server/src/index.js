@@ -20,6 +20,7 @@ import { createStaffPackWatcher, postStaffEmbed, announceDeploy, freePackSnapsho
 import { Routes } from 'discord.js';
 import { createCouponProvider, createReferralHandlers } from './referral.js';
 import { createSalesPoster } from './sales.js';
+import { createBugPoster, createBugReportHandler, purgeOldBugs } from './bugs.js';
 import { createReferralInfoHandlers } from './referral-admin.js';
 import { startAntiNuke } from './antinuke.js';
 import { createXWatcher, fetchFx, fetchXApi, announceMessage, withRetry } from './x-announce.js';
@@ -61,9 +62,15 @@ try { freePackStore.load(); } catch (e) { console.error('[free-pack] not availab
 const freePack = createFreePackHandler({ db, config, privateKey, store: freePackStore });
 const staffFreePackWatch = createStaffPackWatcher({ load: () => freePackStore.load(), db, post: staffPost,
   kvKey: KV_STAFF_FREE_PACK, snapshot: freePackSnapshot, labels: FREE_PACK_LABELS, name: 'free pack' });
+// Automatic bug reports from the app -> staff-only #bugs (posted shortly after, never inside the request).
+const bugs = createBugPoster({ raw: db.raw, db, token: config.discordToken, guildId: config.guildId, channelId: config.bugsChannel, maxPerHour: config.bugPostsPerHour });
+let bugFlushTimer = null;
+const bugReport = config.bugReports ? createBugReportHandler({ raw: db.raw, config, onRecorded: () => {
+  if (!bugFlushTimer) bugFlushTimer = setTimeout(() => { bugFlushTimer = null; if (client.isReady()) bugs.flush(); }, 3000);
+} }) : null;
 const sessionKey = deriveSessionKey(config, privateKey);
 const app = createApp({
-  stripe, webhookSecret: config.stripeWebhookSecret, handleEvent, verify, pack, freePack,
+  stripe, webhookSecret: config.stripeWebhookSecret, handleEvent, verify, pack, freePack, bugReport,
   mountSite: (a) => mountSite(a, { db, stripe, config, sessionKey, referralCoupon, botReady: () => client.isReady() }),
 });
 if (!config.discordClientSecret) console.warn('[site] DISCORD_CLIENT_SECRET is not set - website login shows "not configured yet"');
@@ -124,6 +131,7 @@ async function warmRest() {
 
 let timer;
 let salesTimer;
+let bugsTimer;
 let antinuke = { stop() {} };
 let xWatcher = { stop() {} };
 client.once(Events.ClientReady, async (c) => {
@@ -151,6 +159,11 @@ client.once(Events.ClientReady, async (c) => {
   }
   sales.flush();                                         // anything queued while offline / a failed post
   salesTimer = setInterval(() => sales.flush(), 5 * 60 * 1000);
+  bugs.flush();                                          // bug posts queued while offline / failed
+  const purgeBugs = () => { try { const n = purgeOldBugs(db.raw); if (n) console.log(`[bugs] deleted ${n} report(s) older than 12 months`); } catch (e) { console.error('[bugs] purge failed', e.message); } };
+  purgeBugs();
+  let bugTicks = 0;
+  bugsTimer = setInterval(() => { bugs.flush(); if (++bugTicks % 288 === 0) purgeBugs(); }, 5 * 60 * 1000);   // purge once a day
   announceDeploy({ db, root: process.cwd(), post: staffPost })
     .then((r) => { if (r.posted) console.log('[staff-updates] deploy posted'); })
     .catch((e) => console.error('[staff-updates] deploy post failed:', e?.message || e));
@@ -167,6 +180,8 @@ function shutdown(sig) {
   clearInterval(timer);
   clearInterval(warmTimer);
   clearInterval(salesTimer);
+  clearInterval(bugsTimer);
+  clearTimeout(bugFlushTimer);
   try { antinuke.stop(); } catch { /* shutting down */ }
   try { xWatcher.stop(); } catch { /* shutting down */ }
   try { packWatch.stop(); } catch { /* */ }

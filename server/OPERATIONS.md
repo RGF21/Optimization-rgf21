@@ -384,3 +384,18 @@ URL as the Stripe endpoint.
   duplicates can never add time twice. If processing fails, nothing is stored and Stripe retries.
 * The app itself can be patched to fake Premium (it is plain PowerShell). This bot makes the *payment → role* side
   solid. See the earlier review for options to harden the client.
+
+## Automatic bug reports (#bugs)
+
+App 4.4.0+ sends failures to `POST /api/bug-report` (src/bugs.js). Reports are redacted, deduplicated by
+fingerprint in the `bug_reports` table and posted to the staff-only `🐞・bugs` channel:
+
+- **New**: the first report of a fingerprint.
+- **Repeat**: every 10th report, or once a day.
+- **Regression**: a fixed bug coming back.
+
+The channel is created by `node scripts/create-bugs-channel.js [--dry-run]`, which copies #staff-updates'
+permissions and stores kv `bugs_channel_id`. setup-discord.js also knows the channel.
+
+Triage: `node scripts/bugs.js --open --json`, `--show <fp>`, `--mark-fixed <fp> --in <version>`. See
+BUG-TRIAGE.md. Off switch: `BUG_REPORTS=off`.
