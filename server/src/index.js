@@ -23,6 +23,7 @@ import { createSalesPoster } from './sales.js';
 import { createBugPoster, createBugReportHandler, purgeOldBugs } from './bugs.js';
 import { createReferralInfoHandlers } from './referral-admin.js';
 import { startAntiNuke } from './antinuke.js';
+import { createCommandLog, KV_COMMAND_LOG_CHANNEL } from './command-log.js';
 import { createXWatcher, fetchFx, fetchXApi, announceMessage, withRetry } from './x-announce.js';
 import { isNamed } from './channel-names.js';
 
@@ -76,6 +77,12 @@ const app = createApp({
 if (!config.discordClientSecret) console.warn('[site] DISCORD_CLIENT_SECRET is not set - website login shows "not configured yet"');
 const server = app.listen(config.port, config.host, () => console.log(`[http] listening on ${config.host}:${config.port}`));
 
+// Private #command-log (owner + bot only): every interaction, anti-nuke action and (with View Audit Log) audit event.
+const commandLog = createCommandLog({
+  getChannelId: () => (config.commandLog ? (config.commandLogChannel || db.getKv(KV_COMMAND_LOG_CHANNEL)) : null),
+  send: (id, content) => client.rest.post(Routes.channelMessages(id), { body: { content, allowedMentions: { parse: [] } } }),
+});
+if (config.commandLog) commandLog.attach(client, Events);
 // Registered first so every handler's first ack (defer/reply/update/showModal) is timed: "[ack] ... total=XXXms".
 client.on(Events.InteractionCreate, (i) => { try { instrumentInteraction(i); } catch (e) { console.error('[ack] instrument failed:', e); } });
 client.on(Events.InteractionCreate, createCommandHandlers({ db, stripe, roles, config, referralCoupon }));
@@ -144,7 +151,7 @@ client.once(Events.ClientReady, async (c) => {
   try { digest.start(); } catch (e) { console.error('[updates] digest scheduler failed to start:', e); }
   try { staffPackWatch.start(); } catch (e) { console.error('[staff-updates] pack watch failed to start:', e); }
   try { staffFreePackWatch.start(); } catch (e) { console.error('[staff-updates] free pack watch failed to start:', e); }
-  try { antinuke = startAntiNuke({ client, config, db, Events }); } catch (e) { console.error('[antinuke] failed to start:', e); }
+  try { antinuke = startAntiNuke({ client, config, db, Events, onReport: (r) => commandLog.antinuke(r) }); } catch (e) { console.error('[antinuke] failed to start:', e); }
   if (config.xAnnounce.enabled) {
     const xa = config.xAnnounce;
     const source = xa.bearer ? () => fetchXApi(xa.handle, { bearer: xa.bearer, db }) : () => withRetry(() => fetchFx(xa.handle));
@@ -164,6 +171,7 @@ client.once(Events.ClientReady, async (c) => {
   purgeBugs();
   let bugTicks = 0;
   bugsTimer = setInterval(() => { bugs.flush(); if (++bugTicks % 288 === 0) purgeBugs(); }, 5 * 60 * 1000);   // purge once a day
+  commandLog.event(`bot started (pid ${process.pid}) · logged in as ${c.user.tag}`);
   announceDeploy({ db, root: process.cwd(), post: staffPost })
     .then((r) => { if (r.posted) console.log('[staff-updates] deploy posted'); })
     .catch((e) => console.error('[staff-updates] deploy post failed:', e?.message || e));
@@ -182,6 +190,7 @@ function shutdown(sig) {
   clearInterval(salesTimer);
   clearInterval(bugsTimer);
   clearTimeout(bugFlushTimer);
+  try { commandLog.stop(); } catch { /* */ }
   try { antinuke.stop(); } catch { /* shutting down */ }
   try { xWatcher.stop(); } catch { /* shutting down */ }
   try { packWatch.stop(); } catch { /* */ }

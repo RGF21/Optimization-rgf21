@@ -399,3 +399,29 @@ permissions and stores kv `bugs_channel_id`. setup-discord.js also knows the cha
 
 Triage: `node scripts/bugs.js --open --json`, `--show <fp>`, `--mark-fixed <fp> --in <version>`. See
 BUG-TRIAGE.md. Off switch: `BUG_REPORTS=off`.
+
+## Private command log (#command-log)
+
+`src/command-log.js` posts a line for every slash command, context-menu command, button, select menu
+and modal handled by the bot (autocomplete is skipped), plus anti-nuke actions and a "bot started"
+line. Each line shows who (mention + id), the command and its options, the channel, ok/error and a
+timestamp. Values that look like secrets are redacted by pattern: Discord/Bearer tokens, `key=`/`token=`
+style pairs, Stripe keys, Premium tokens, JWTs, emails, license/product keys, long hex/base64 blobs.
+(Redaction is by value, not by option name - if you add an option or modal field that takes a secret,
+log it as `<redacted>` in `formatOptions`.) Lines are batched
+(one flush every ~4 s, max 4 messages per flush, each <= 1900 characters, queue capped at 500) and sent
+with mentions disabled.
+
+- Create the channel: `sudo -u calibot node scripts/create-command-log-channel.js [--dry-run]`.
+  It creates `🔒・command-log` with @everyone and **every role (including Admin) denied View Channel**,
+  and only the server owner (view + history) and the bot itself (view, send, embed, history) allowed.
+  It prints who currently holds Administrator (it never changes that) and stores the id in kv
+  `command_log_channel_id` (`COMMAND_LOG_CHANNEL=` in .env overrides it).
+  `--fix-permissions` re-applies the overwrites (e.g. after creating a new role).
+- Turn it off: `COMMAND_LOG=off` in .env + restart.
+- Audit-log events (channel/role/ban changes made outside the bot) are logged too, but only if the bot
+  has **View Audit Log** (give it to the bot's role in Server Settings -> Roles). Without it they are
+  silently skipped; the anti-nuke audit rules need the same permission.
+- Note: Discord server owners and members with Administrator can still technically see every channel;
+  the overwrites hide it from everyone else, including the Admin role, but not from Administrator holders.
+- `scripts/setup-discord.js` never deletes #bugs or #command-log (their kv ids are protected).

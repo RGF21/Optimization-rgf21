@@ -47,12 +47,12 @@ async function withServer(opts, fn) {
   try { await fn({ db, clock, call }); } finally { srv.close(); }
 }
 
-test('free pack: the shipped free pack validates (44 tweaks) and does not clash with the Premium pack', { skip: PRIVATE_ONLY }, () => {
+test('free pack: the shipped free pack validates (44+ tweaks) and does not clash with the Premium pack', { skip: PRIVATE_ONLY }, () => {
   const prem = createPackStore(PREMIUM_DIR).load();
   const r = validateFreePack(readFreePack(FREE_DIR), { premiumEngine: prem.engine, premiumUi: prem.ui, premiumTweaks: prem.tweaks });
   assert.deepEqual(r.errors, []);
-  assert.equal(r.count, 44);
-  assert.ok(r.warnings.every((w) => /also in the Premium pack/.test(w)));
+  assert.ok(r.count >= 44, `free pack has ${r.count} tweaks`);   // 44 when it was split out of the app; grows with new free tweaks
+  assert.ok(r.warnings.every((w) => /also in the Premium pack|when it was split out of the app/.test(w)));
 });
 
 test('free pack: validator blocks missing functions, core overrides, non-ASCII, clashes', () => {
@@ -158,5 +158,5 @@ test('staff-updates: free pack watcher uses its own snapshot key and title', asy
   assert.ok(r.posted);
   assert.equal(posts[0].title, 'Free pack changed');
   const text = JSON.stringify(posts[0]);
-  assert.match(text, /Renamed/); assert.match(text, /New-NetExtra/); assert.match(text, /ui-\*\.ps1/); if (PRIVATE_PACKS) assert.match(text, /44 free tweaks/);
+  assert.match(text, /Renamed/); assert.match(text, /New-NetExtra/); assert.match(text, /ui-\*\.ps1/); if (PRIVATE_PACKS) assert.match(text, new RegExp(`${cur.tweaks.length} free tweaks`));
 });

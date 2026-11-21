@@ -101,6 +101,9 @@ export function loadConfig() {
     referralLogChannel: opt('REFERRAL_LOG_CHANNEL'),         // channel id; empty = first staff log channel found by name
     // Automatic bug reports from the app -> staff-only #bugs (src/bugs.js). BUG_REPORTS=off disables the endpoint.
     bugReports: String(process.env.BUG_REPORTS || 'on').trim().toLowerCase() !== 'off',
+    // Private #command-log (owner + bot only, src/command-log.js). COMMAND_LOG=off stops it.
+    commandLog: String(process.env.COMMAND_LOG || 'on').trim().toLowerCase() !== 'off',
+    commandLogChannel: opt('COMMAND_LOG_CHANNEL'),                // channel id; empty = id stored by create-command-log-channel.js
     bugsChannel: opt('BUGS_CHANNEL'),                        // channel id of #bugs; empty = id stored by create-bugs-channel.js / found by name
     bugRatePerIp: int('BUG_RATE_PER_IP', 10),                // reports per 10 minutes per IP
     bugRateGlobal: int('BUG_RATE_GLOBAL', 300),              // reports per hour, all IPs together

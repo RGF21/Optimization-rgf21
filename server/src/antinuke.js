@@ -359,10 +359,11 @@ export function createDiscordActions({ client, guildId, db, settings = ANTINUKE_
 }
 
 /** Wire it to a discord.js client: audit log entries, @everyone messages, snapshots. Returns { engine, stop }. */
-export function startAntiNuke({ client, config, db, Events, log = console }) {
+export function startAntiNuke({ client, config, db, Events, onReport, log = console }) {
   const settings = config.antinuke || ANTINUKE_DEFAULTS;
   if (!settings.enabled) { log.log('[antinuke] disabled'); return { stop() {} }; }
   const actions = createDiscordActions({ client, guildId: config.guildId, db, settings, log });
+  if (onReport) { const alert = actions.alert; actions.alert = async (r) => { try { onReport(r); } catch { /* log only */ } return alert(r); }; }
   const engine = createAntiNuke({ db, settings, actions, ownerId: () => client.guilds.cache.get(config.guildId)?.ownerId, botId: () => client.user?.id, log });
   const snap = () => { const g = client.guilds.cache.get(config.guildId); if (g) engine.saveSnapshot(snapshotGuild(g)); };
   // Snapshot before every change too: keep it current, but never right after a destructive burst (the snapshot must hold
