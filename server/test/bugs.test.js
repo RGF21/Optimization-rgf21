@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { openDb } from '../src/db.js';
 import { createApp } from '../src/server.js';
 import { purgeOldBugs, BUG_RETENTION_MS, redact, validateReport, fingerprint, topFrame, recordReport, markFixed, reopen, listBugs, bugEmbed, createBugPoster,
-  createBugReportHandler, KV_BUGS_CHANNEL, REPEAT_AFTER_MS } from '../src/bugs.js';
+  createBugReportHandler, KV_BUGS_CHANNEL, REPEAT_AFTER_MS, syncBugChecks, planBugChecks, backfillBugMessages, addMessageIds } from '../src/bugs.js';
 
 const NOW = Date.UTC(2026, 10, 21, 16, 0, 0);
 const base = (o = {}) => ({ appVersion: '4.4.0', windowsBuild: '10.0.22631', component: 'Install', action: 'Install: ExitLag',
@@ -181,4 +181,57 @@ test('bugs: reports are deleted 12 months after the error was last seen', () => 
   recordReport(db, { ...r, errorMessage: 'recent' }, 1000 + BUG_RETENTION_MS);
   assert.equal(purgeOldBugs(db, 1001 + BUG_RETENTION_MS), 1);
   assert.deepEqual(listBugs(db, { status: 'all' }).map((b) => b.error), ['recent']);
+});
+
+test('bugs: ✅ only on fixed reports; reopen, regressions and deleted messages remove or forget it', async () => {
+  const db = openDb(':memory:'); const raw = db.raw;
+  const calls = []; let gone = new Set();
+  const api = async (method, path) => {
+    const m = /messages\/(\d+)\/reactions/.exec(path)?.[1];
+    if (gone.has(m)) throw new Error(`${method} ${path} -> 404 {"message":"Unknown Message","code":10008}`);
+    calls.push(`${method} ${m}`); return {};
+  };
+  const sync = () => syncBugChecks({ raw, token: 't', channelId: 'B1', api, log: {}, sleep: async () => {} });
+  const a = recordReport(raw, validateReport(base({ errorMessage: 'bug a' })).report, NOW).fingerprint;
+  const b = recordReport(raw, validateReport(base({ errorMessage: 'bug b' })).report, NOW).fingerprint;
+  raw.prepare("UPDATE bug_reports SET pending_post = NULL, message_id = ? WHERE fingerprint = ?").run('100000000000000001', a);
+  addMessageIds(raw, a, ['100000000000000002']);
+  addMessageIds(raw, b, ['100000000000000003']);
+  assert.deepEqual(await sync(), { added: 0, removed: 0 });             // nothing fixed -> no ✅ anywhere
+  assert.deepEqual(calls, []);
+  markFixed(raw, a, '4.4.0');
+  assert.deepEqual(await sync(), { added: 2, removed: 0 });
+  assert.deepEqual(calls.sort(), ['PUT 100000000000000001', 'PUT 100000000000000002']);
+  assert.deepEqual(planBugChecks(raw), []);                              // idempotent
+  calls.length = 0;
+  reopen(raw, a);
+  assert.deepEqual(await sync(), { added: 0, removed: 2 });
+  assert.ok(calls.every((c) => c.startsWith('DELETE')));
+  // fixed again, then a newer version brings it back -> the old report loses its ✅ until the regression is fixed
+  markFixed(raw, a, '4.4.0'); await sync();
+  const r = recordReport(raw, validateReport(base({ errorMessage: 'bug a', appVersion: '4.4.1' })).report, NOW + 1000);
+  assert.equal(r.pending, 'regression');
+  calls.length = 0;
+  assert.deepEqual(await sync(), { added: 0, removed: 2 });
+  markFixed(raw, r.fingerprint, '4.4.2');
+  assert.deepEqual((await sync()).added, 2);
+  // open bug b never gets one; a deleted message is forgotten instead of failing
+  gone = new Set(['100000000000000003']);
+  markFixed(raw, b, '4.4.0');
+  assert.deepEqual(await sync(), { added: 0, removed: 0 });
+  assert.equal(raw.prepare('SELECT message_ids FROM bug_reports WHERE fingerprint = ?').get(b).message_ids, '[]');
+});
+
+test('bugs: backfill links the bot\'s own #bugs posts by footer fingerprint and reads its existing ✅', async () => {
+  const db = openDb(':memory:'); const raw = db.raw;
+  const fp = recordReport(raw, validateReport(base({ errorMessage: 'bug c' })).report, NOW).fingerprint;
+  const msgs = [
+    { id: '200000000000000003', author: { id: 'BOT' }, embeds: [{ footer: { text: `RGF21 staff • bugs • ${fp}` } }], reactions: [{ emoji: { name: '✅' }, me: true, count: 2 }] },
+    { id: '200000000000000002', author: { id: 'USER' }, embeds: [{ footer: { text: `RGF21 staff • bugs • ${fp}` } }] },
+    { id: '200000000000000001', author: { id: 'BOT' }, embeds: [{ footer: { text: 'RGF21 staff • bugs • ffffffffffffffff' } }] },
+  ];
+  const api = async (method, path) => (path === '/users/@me' ? { id: 'BOT' } : msgs);
+  assert.deepEqual(await backfillBugMessages({ raw, token: 't', channelId: 'B1', api }), { scanned: 3, linked: 1, checked: 1 });
+  // the bug is open, so the bot's ✅ found there is planned for removal
+  assert.deepEqual(planBugChecks(raw), [{ fingerprint: fp, add: [], remove: ['200000000000000003'] }]);
 });

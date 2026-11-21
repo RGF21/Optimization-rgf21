@@ -135,13 +135,15 @@ export function ensureBugTables(raw) {
       last_error     TEXT,
       sig            TEXT,                             -- version-less signature (see signature())
       regression_of  TEXT,                             -- fingerprint of the fixed bug this one brings back
-      was_fixed_in   TEXT
+      was_fixed_in   TEXT,
+      message_ids    TEXT,                             -- JSON array: every #bugs message posted for this bug
+      check_ids      TEXT                              -- JSON array: messages that carry the bot's ✅ (fixed)
     );
     CREATE INDEX IF NOT EXISTS bug_reports_status ON bug_reports(status, last_seen);
     CREATE INDEX IF NOT EXISTS bug_reports_pending ON bug_reports(pending_post);
   `);
   const cols = new Set(raw.prepare('PRAGMA table_info(bug_reports)').all().map((c) => c.name));
-  for (const c of ['sig', 'regression_of', 'was_fixed_in']) if (!cols.has(c)) raw.exec(`ALTER TABLE bug_reports ADD COLUMN ${c} TEXT`);
+  for (const c of ['sig', 'regression_of', 'was_fixed_in', 'message_ids', 'check_ids']) if (!cols.has(c)) raw.exec(`ALTER TABLE bug_reports ADD COLUMN ${c} TEXT`);
   raw.exec('CREATE INDEX IF NOT EXISTS bug_reports_sig ON bug_reports(sig)');
 }
 
@@ -242,13 +244,114 @@ export function bugEmbed(row, kind = 'new') {
   return { title, color: head.color, description: block(row.error, 1200), fields, footer, timestamp: new Date(row.last_seen).toISOString() };
 }
 
+// ---- ✅ on fixed reports ----------------------------------------------------------------------------
+// Every #bugs message of a bug gets the bot's ✅ reaction only while the bug is marked fixed (and no
+// open regression points back at it). --reopen, an automatic regression or a new open report of the
+// same bug remove the bot's own ✅ again. Other people's reactions are never touched.
+export const CHECK_EMOJI = '✅';
+const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const ids = (json) => { try { const a = JSON.parse(json || '[]'); return Array.isArray(a) ? a.filter((x) => /^\d{17,20}$/.test(String(x))).map(String) : []; } catch { return []; } };
+/** Adds Discord message ids to a bug's message list (deduplicated). */
+export function addMessageIds(raw, fp, list) {
+  const row = raw.prepare('SELECT message_ids FROM bug_reports WHERE fingerprint = ?').get(fp);
+  if (!row) return 0;
+  const have = ids(row.message_ids); const next = [...new Set([...have, ...list.map(String)])];
+  if (next.length !== have.length) raw.prepare('UPDATE bug_reports SET message_ids = ? WHERE fingerprint = ?').run(JSON.stringify(next), fp);
+  return next.length - have.length;
+}
+/** All #bugs messages of a row (the first post + every later post). */
+export function bugMessageIds(row) {
+  const out = ids(row.message_ids);
+  if (row.message_id && /^\d{17,20}$/.test(String(row.message_id)) && !out.includes(String(row.message_id))) out.unshift(String(row.message_id));
+  return out;
+}
+/** Should this bug's messages carry ✅? Only when fixed and not brought back by an open regression. */
+export function checkWanted(raw, row) {
+  if (row.status !== 'fixed') return false;
+  return !raw.prepare("SELECT 1 FROM bug_reports WHERE regression_of = ? AND status = 'open' LIMIT 1").get(row.fingerprint);
+}
+/** What has to change: [{ fingerprint, add: [ids], remove: [ids] }]. */
+export function planBugChecks(raw) {
+  ensureBugTables(raw);
+  const rows = raw.prepare("SELECT fingerprint, status, message_id, message_ids, check_ids FROM bug_reports WHERE status = 'fixed' OR (check_ids IS NOT NULL AND check_ids != '[]')").all();
+  const plan = [];
+  for (const r of rows) {
+    const all = bugMessageIds(r); const on = ids(r.check_ids);
+    const want = checkWanted(raw, r);
+    const add = want ? all.filter((m) => !on.includes(m)) : [];
+    const remove = want ? on.filter((m) => !all.includes(m)) : on;
+    if (add.length || remove.length) plan.push({ fingerprint: r.fingerprint, add, remove });
+  }
+  return plan;
+}
+const checkNeeded = (raw) => planBugChecks(raw).length > 0;
+function setChecked(raw, fp, m, on) {
+  const row = raw.prepare('SELECT check_ids FROM bug_reports WHERE fingerprint = ?').get(fp);
+  const cur = ids(row?.check_ids).filter((x) => x !== m);
+  if (on) cur.push(m);
+  raw.prepare('UPDATE bug_reports SET check_ids = ? WHERE fingerprint = ?').run(JSON.stringify(cur), fp);
+}
+function forgetMessage(raw, fp, m) {
+  const row = raw.prepare('SELECT message_id, message_ids, check_ids FROM bug_reports WHERE fingerprint = ?').get(fp);
+  raw.prepare('UPDATE bug_reports SET message_ids = ?, check_ids = ?, message_id = CASE WHEN message_id = ? THEN NULL ELSE message_id END WHERE fingerprint = ?')
+    .run(JSON.stringify(ids(row?.message_ids).filter((x) => x !== m)), JSON.stringify(ids(row?.check_ids).filter((x) => x !== m)), m, fp);
+}
+/** Puts / removes the bot's ✅ so it matches the bug status. Returns { added, removed }. Stops at the first unexpected error. */
+export async function syncBugChecks({ raw, token, channelId, api = defaultApi, log = console, sleep = defaultSleep, gapMs = 350 }) {
+  let added = 0, removed = 0;
+  const path = (m) => `/channels/${channelId}/messages/${m}/reactions/${encodeURIComponent(CHECK_EMOJI)}/@me`;
+  for (const p of planBugChecks(raw)) {
+    for (const [m, on] of [...p.remove.map((m) => [m, false]), ...p.add.map((m) => [m, true])]) {
+      try {
+        await api(on ? 'PUT' : 'DELETE', path(m), { token });
+        setChecked(raw, p.fingerprint, m, on);
+        if (on) added++; else removed++;
+      } catch (e) {
+        const msg = String(e?.message || e);
+        if (/-> 404/.test(msg) && /10008|Unknown Message/i.test(msg)) { forgetMessage(raw, p.fingerprint, m); continue; }   // message deleted
+        if (!on && /-> 404/.test(msg)) { setChecked(raw, p.fingerprint, m, false); removed++; continue; }                   // ✅ already gone
+        throw e;
+      }
+      await sleep(gapMs);   // reactions are rate limited per channel
+    }
+  }
+  if (added || removed) log.log?.(`[bugs] ✅ added on ${added}, removed from ${removed} message(s)`);
+  return { added, removed };
+}
+/**
+ * Fills message_ids / check_ids from the #bugs history: the bot's own embeds carry the fingerprint in
+ * the footer ("… bugs • <fp>"), and a ✅ with `me: true` means the bot already reacted. Returns counts.
+ */
+export async function backfillBugMessages({ raw, token, channelId, api = defaultApi, maxPages = 20 }) {
+  ensureBugTables(raw);
+  const me = await api('GET', '/users/@me', { token });
+  let before = ''; let scanned = 0, linked = 0, checked = 0;
+  for (let page = 0; page < maxPages; page++) {
+    const batch = await api('GET', `/channels/${channelId}/messages?limit=100${before ? `&before=${before}` : ''}`, { token });
+    if (!Array.isArray(batch) || !batch.length) break;
+    for (const msg of batch) {
+      scanned++;
+      if (msg.author?.id !== me.id) continue;
+      const fp = (msg.embeds || []).map((e) => /bugs\s*•\s*([0-9a-f]{16})\b/.exec(e?.footer?.text || '')?.[1]).find(Boolean);
+      if (!fp || !raw.prepare('SELECT 1 FROM bug_reports WHERE fingerprint = ?').get(fp)) continue;
+      linked += addMessageIds(raw, fp, [msg.id]);
+      const mine = (msg.reactions || []).some((r) => r.me && r.emoji?.name === CHECK_EMOJI);
+      const row = raw.prepare('SELECT check_ids FROM bug_reports WHERE fingerprint = ?').get(fp);
+      if (mine !== ids(row.check_ids).includes(msg.id)) { setChecked(raw, fp, msg.id, mine); if (mine) checked++; }
+    }
+    before = batch[batch.length - 1].id;
+    if (batch.length < 100) break;
+  }
+  return { scanned, linked, checked };
+}
+
 // ---- Poster ----------------------------------------------------------------------------------------
 export function findBugsChannel(channels = []) {
   return (Array.isArray(channels) ? channels : []).find((c) => c.type === 0 && isNamed(c, BUGS_CHANNEL));
 }
 
 /** Posts pending bug embeds (oldest first). One flush at a time; failed posts retry; at most `maxPerHour` posts. */
-export function createBugPoster({ raw, db, token, guildId, channelId = '', api = defaultApi, log = console, maxPerHour = 30, now = () => Date.now() }) {
+export function createBugPoster({ raw, db, token, guildId, channelId = '', api = defaultApi, log = console, maxPerHour = 30, now = () => Date.now(), sleep = defaultSleep }) {
   ensureBugTables(raw);
   let running = null;
   const sent = [];
@@ -263,7 +366,7 @@ export function createBugPoster({ raw, db, token, guildId, channelId = '', api =
   }
   async function run() {
     const rows = raw.prepare('SELECT * FROM bug_reports WHERE pending_post IS NOT NULL AND post_attempts < 20 ORDER BY last_seen LIMIT 20').all();
-    if (!rows.length) return { posted: 0 };
+    if (!rows.length) { await checks(); return { posted: 0 }; }
     const id = await channel();
     let posted = 0;
     for (const r of rows) {
@@ -275,6 +378,7 @@ export function createBugPoster({ raw, db, token, guildId, channelId = '', api =
         sent.push(t);
         raw.prepare('UPDATE bug_reports SET pending_post = NULL, posted_count = count, last_posted_at = ?, message_id = COALESCE(message_id, ?), post_attempts = 0, last_error = NULL WHERE fingerprint = ? AND pending_post = ?')
           .run(t, msg?.id || null, r.fingerprint, r.pending_post);
+        if (msg?.id) addMessageIds(raw, r.fingerprint, [msg.id]);
         posted++;
       } catch (e) {
         raw.prepare('UPDATE bug_reports SET post_attempts = post_attempts + 1, last_error = ? WHERE fingerprint = ?').run(String(e?.message || e).slice(0, 300), r.fingerprint);
@@ -283,7 +387,14 @@ export function createBugPoster({ raw, db, token, guildId, channelId = '', api =
         break;
       }
     }
+    await checks();
     return { posted };
+  }
+  // ✅ on fixed bugs only (never fails the flush; retried on the next one).
+  async function checks() {
+    if (!checkNeeded(raw)) return;
+    try { await syncBugChecks({ raw, token, channelId: await channel(), api, log, sleep }); }
+    catch (e) { log.error?.('[bugs] ✅ sync failed (will retry):', e?.message || e); }
   }
   return {
     flush() {

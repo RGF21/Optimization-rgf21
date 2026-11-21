@@ -81,6 +81,18 @@ also works.
 | Fingerprint | Reported | Bug | Root cause | Fix | Fixed in |
 | --- | --- | --- | --- | --- | --- |
 | `032b4609` | 2026-11-21, app 4.4.0, Windows 26300 | Premium "Ansel off" failed: `Couldn't change the setting (NVAPI_NOT_SUPPORTED)` | NVIDIA drivers since ~457 lock "Enable Ansel" (`0x1075D972`) in the global driver profile; the tweak wrote it there | Premium pack only (no app release): the tweak now sets Ansel in each installed game's own NVIDIA profile; `Set-NvSetting` writes game by game, skips and remembers profiles the driver locks (`%LOCALAPPDATA%\cali tweaks\nv-locked.json`, retried on every apply); if every profile is locked the switch shows as unavailable with a plain message instead of failing | Premium pack, 2026-11-21 17:44 CET (marked `--in 4.4.1`) |
+| `90d1824d` | 2026-11-21, app 4.4.1, Windows 22631 (23H2) | Premium "Embedded mode" (Services) failed: `embeddedmode: [SC] ChangeServiceConfig FAILED 5: Access is denied.` | Windows 11 locks the start type of `embeddedmode`: even an elevated admin gets error 5 from ChangeServiceConfig (OpenService succeeds, so the service permissions don't show it). The service is manual/trigger-start and idle, so leaving it is harmless | Premium pack only (no app release): `svc-embedded` is now a custom tweak using new engine helpers `Set-SvcLockable` / `Test-SvcUsable`; on error 5 it logs a plain line, does not fail, remembers the service in `%LOCALAPPDATA%\cali tweaks\svc-locked.json` for that Windows build (a Windows update clears it) and the switch then shows as unavailable ("Windows locks this service on this PC…"). Other errors still fail and report. Other Svc tweaks can switch to the same helpers if a locked service shows up | Premium pack, 2026-11-21 21:05 CET (marked `--in 4.4.1`) |
 
 Pack-only fixes have no app version: mark them fixed in the current app version so a repeat from an
 up-to-date app is flagged as a regression, while old sessions that still hold the previous pack are not.
+
+## ✅ on #bugs reports (only when fixed)
+- The bot puts its own ✅ reaction on **every** #bugs message of a bug (first post, repeats, regressions)
+  only while the bug's status is `fixed` and no open regression points back at it.
+- `--mark-fixed` adds it right away; `--reopen`, `--ignore`, an automatic regression or a deleted fix
+  removes the bot's own ✅ again. Other people's reactions are never touched.
+- Message ids per bug: `bug_reports.message_ids` (JSON); the ones carrying the bot's ✅: `check_ids`.
+- If Discord can't be reached from the script, the bot syncs on its next 5-minute flush (and at start).
+- `node scripts/bugs.js --sync-checks [--backfill-messages]` re-syncs by hand; `--backfill-messages`
+  links older #bugs posts by the fingerprint in the embed footer and reads the bot's existing ✅.
+- Needs Add Reactions + Read Message History in #bugs (the bot's member overwrite there has both).
