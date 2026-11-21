@@ -25,7 +25,7 @@ import { HWID_RE, verifyToken, createRateLimiter, discordUser } from './hwid.js'
 
 export const PACK_FORMAT = 1;
 export const PREMIUM_CATS = ['Presets', 'Benchmark', 'NVIDIA', 'AMD', 'Fortnite', 'GameGpu', 'GameSession', 'Profiles',
-  'LaptopPower', 'Input', 'Responsiveness', 'Power', 'System', 'Services', 'Network', 'Debloat', 'Startup', 'Discord', 'Restore', 'Tools'];
+  'LaptopPower', 'Audio', 'Input', 'Responsiveness', 'Power', 'System', 'Services', 'Network', 'Debloat', 'Startup', 'Discord', 'Restore', 'Tools'];
 const LEVELS = ['Safe', 'Moderate', 'Advanced'];
 const REG_TYPES = ['DWord', 'QWord', 'String', 'ExpandString', 'Binary', 'MultiString'];
 const SVC_START = ['auto', 'demand', 'delayed-auto', 'disabled'];

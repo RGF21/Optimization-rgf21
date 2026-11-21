@@ -28,8 +28,8 @@ export function currentRelease(downloadsDir) {
 }
 
 // Category names in the app -> names on the website. Premium details stay vague: category + count only.
-const FREE_LABEL = { Gaming: 'Game essentials', Privacy: 'Privacy', Ads: 'Ads and Start' };
-const PREMIUM_LABEL = { NVIDIA: 'NVIDIA GPU', AMD: 'AMD GPU', Fortnite: 'Game Profiles', Responsiveness: 'Responsiveness', System: 'System',
+const FREE_LABEL = { Gaming: 'Game essentials', Audio: 'Sound', Privacy: 'Privacy', Ads: 'Ads and Start' };
+const PREMIUM_LABEL = { Audio: 'Sound', NVIDIA: 'NVIDIA GPU', AMD: 'AMD GPU', Fortnite: 'Game Profiles', Responsiveness: 'Responsiveness', System: 'System',
   Power: 'Power', Network: 'Network', Input: 'Mouse and keyboard', Discord: 'Discord', Services: 'Services' };
 
 /**

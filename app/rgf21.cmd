@@ -20,7 +20,7 @@ param([string]$SelfPath)
   nothing else and works on Windows 10 and 11. The first lines are a tiny
   launcher; everything after them is PowerShell.
 #>
-$AppVersion = '4.4.0'
+$AppVersion = '4.4.1'
 
 # Discord sign-in: the app only opens after you connect a Discord account.
 # Make an application at https://discord.com/developers/applications, add
@@ -57,7 +57,7 @@ $PremiumTeaser = @{
     'AMD' = @('Flip queue size: 1 frame', 'ULPS off (card never powers down)', 'Core clock deep sleep off', 'DMA power gating off', 'Memory stutter mode off', 'AMD telemetry and update tasks off', 'Radeon Software doesn''t start with Windows', 'AMD Crash Defender off', 'AMD External Events Utility off', 'AMD HD Audio off')
     'Discord' = @('Discord hardware acceleration off', 'Discord runs at below-normal priority')
     'Fortnite' = @('Fortnite: Competitive (max FPS) profile', 'ROB RUN: best-performance Windows profile', 'Play button for each installed game', 'V-Sync off', 'Dynamic resolution off', 'Mouse acceleration off', 'Energy saving off', 'Lumen, Nanite and anti-aliasing off', 'Motion blur off', 'Grass off', 'FPS counter on', 'Lobby videos off', '3D headphones', 'Lock the settings file')
-    'Input' = @('Mouse acceleration off', 'Sticky Keys shortcuts off', 'Keyboard and mouse never sleep', 'Fastest key repeat', 'Alt+Shift language switching off')
+    'Input' = @('Mouse acceleration off', 'Mouse Keys shortcut off', 'Keyboard and mouse never sleep', 'Fastest key repeat', 'Alt+Shift language switching off')
     'NVIDIA' = @('Low latency mode: On', 'Power management: prefer maximum performance', 'Preferred refresh rate: highest available', 'Vertical sync: force off', 'Maximum performance everywhere', 'Texture filtering: high performance', 'DLSS: newest model in every game', 'Shader cache: unlimited', 'OpenGL games: 1 frame queued', 'Threaded optimization: On', 'Vulkan and OpenGL present through DirectX', 'NVIDIA telemetry off', 'Ansel off', 'NVIDIA telemetry and update tasks off', 'NVIDIA Control Panel off the desktop menu', 'NVIDIA HD Audio off', 'NVIDIA Display Container off', 'NVIDIA App off (stays installed)', 'NVIDIA network service off', 'NVIDIA GameStream service off', 'NVIDIA tray icon off')
     'Network' = @('Match packet size (MTU) to your line', 'Interrupt moderation off', 'Network card: all power saving off', 'Network card: strip to gaming essentials', 'Network card never sleeps', 'Network card on MSI interrupts', 'Nagle and delayed ACK off', 'No network throttling', 'Network data usage monitor off', 'Game traffic priority (QoS)', 'No uploading updates to other PCs', 'Cap background update downloads', 'LLMNR off')
     'Power' = @('Use the RGF21 Ultimate Performance plan', 'No CPU power throttling', 'USB selective suspend off', 'USB 3 link power saving off', 'PCIe link power saving off', 'Fast Startup off', 'Hibernation off')
@@ -3048,6 +3048,7 @@ $Pages = @(
     @{ Id = 'Presets';        Type = 'presets';  Glyph = 0xEC4A; Title = 'Quick presets';      Tab = 'Overview'; Pill = 'Presets';         Premium = $true; Desc = 'Ready-made bundles for different goals - Safe starter, Balanced, Max FPS and Privacy - that you can compare and apply in one click.' }
     @{ Id = 'Benchmark';      Type = 'benchmark'; Glyph = 0xE916; Title = 'Benchmark';          Tab = 'Overview'; Pill = 'Benchmark';       Desc = 'Measure how snappy your PC is - timer precision, responsiveness and CPU speed - before and after tuning, and see the difference.' }
     @{ Id = 'Gaming';         Type = 'tweaks';   Glyph = 0xE7FC; Title = 'Game essentials';    Tab = 'Gaming';   Pill = 'Essentials';      Desc = 'The core switches that give games priority and lower latency on your GPU.' }
+    @{ Id = 'Audio';          Type = 'tweaks';   Glyph = 0xE767; Title = 'Sound';              Tab = 'Gaming';   Pill = 'Sound';           Desc = 'Less delay and no crackle: Windows sound processing, call ducking and sound devices that sleep. Plus a quick check of your output device.' }
     @{ Id = 'GPU';            Type = 'gpu';      Glyph = 0xE7F4; Title = 'GPU performance';    Tab = 'Gaming';   Pill = 'GPU';             Premium = $true; Desc = 'Driver tweaks for your graphics card. Pick NVIDIA or AMD.' }
     @{ Id = 'NVIDIA';         Type = 'nvidia';   Glyph = 0xE7F4; Title = 'GPU performance';    Tab = 'Gaming';   Pill = 'GPU';             Premium = $true; Hidden = $true; Desc = 'A low-latency driver profile and a stripped-down driver: less input delay, no telemetry, nothing running that games don''t need.' }
     @{ Id = 'AMD';            Type = 'amd';      Glyph = 0xE950; Title = 'GPU performance';    Tab = 'Gaming';   Pill = 'GPU';             Premium = $true; Hidden = $true; Desc = 'Advanced Radeon driver tweaks: lower latency, steady clocks and a stripped-down Radeon Software. Most need a restart.' }
@@ -5984,6 +5985,11 @@ $Sections = @{
            Ids = 'game-mode', 'mmcss', 'fg-boost', 'game-priority', 'timer-resolution' }
         @{ Title = 'In the background'; Glyph = 0xE895; Desc = 'Things that steal frames while you play.'; Ids = 'game-dvr', 'defender-game-exclusions' }
     )
+    Audio = @(
+        @{ Title = 'Windows sound'; Glyph = 0xE767; Desc = 'Processing that adds delay between the game and your ears.'; Ids = 'audio-enhancements', 'audio-spatial', 'audio-ducking' }
+        @{ Title = 'Devices'; Glyph = 0xE7F6; Desc = 'Headsets that never nap and no stray devices taking over.'; Ids = 'audio-usb-power', 'audio-unused-devices' }
+        @{ Title = 'Extras'; Glyph = 0xE713; Desc = 'Vendor sound tools that add their own processing.'; Ids = 'audio-oem-overlays' }
+    )
     Responsiveness = @(
         @{ Title = 'Interface'; Glyph = 0xEC4A; Desc = 'Menus and windows that react instantly.'; Ids = 'menu-delay', 'animations', 'transparency' }
         @{ Title = 'Background apps'; Glyph = 0xE895; Desc = 'Keep apps you are not using quiet.'; Ids = 'startup-delay', 'background-apps', 'edge-background' }
@@ -6157,6 +6163,37 @@ function New-CardGrid($Items) {
     $g
 }
 
+# Sound page: what the default output is, its format, Bluetooth Hands-Free, and old priority settings. Read only.
+function Add-AudioChecks {
+    $openSound = { try { Start-Process -FilePath "$env:SystemRoot\System32\control.exe" -ArgumentList 'mmsys.cpl,,0' } catch { Show-Toast 'Could not open the Sound settings.' 'warn' } }
+    $info = $null
+    if (Get-Command Get-AudioOutputInfo -ErrorAction SilentlyContinue) { $info = Get-AudioOutputInfo }
+    if (-not $info) {
+        [void]$ContentPanel.Children.Add((New-CheckCard 'info' 'Sound output' 'RGF21 could not read your default playback device. Check it in the Sound settings.'))
+    } else {
+        $fmt = if ($info.Rate) { '{0} Hz{1}' -f $info.Rate, $(if ($info.Bits) { ", $($info.Bits)-bit" } else { '' }) } else { 'unknown format' }
+        if ($info.Rate -and $info.Rate -ne 48000) {
+            [void]$ContentPanel.Children.Add((New-CheckCard 'warn' "Sound output: $($info.Name) ($fmt)" 'Games play sound at 48000 Hz, so Windows has to convert it for this device, which adds a little delay. Set it to 48000 Hz: Sound settings > Playback > your device > Properties > Advanced > Default Format: 24 bit, 48000 Hz (or 16 bit, 48000 Hz) > OK.'))
+            [void]$ContentPanel.Children.Add((New-ActionCard 0xE767 'Set 48000 Hz' 'Opens the Sound settings on the Playback tab. RGF21 does not change the format itself, so only formats your device supports can be picked.' 'Open' $openSound))
+        } else {
+            $state = if ($info.Rate) { 'ok' } else { 'info' }
+            [void]$ContentPanel.Children.Add((New-CheckCard $state "Sound output: $($info.Name)" "Format: $fmt. 48000 Hz is what games use."))
+        }
+        if ($info.Bluetooth) {
+            $t = if ($info.HandsFree) { 'Bluetooth headset in Hands-Free mode' } else { 'Bluetooth headset' }
+            [void]$ContentPanel.Children.Add((New-CheckCard 'warn' $t 'When Discord or a game opens the headset microphone, Windows switches a Bluetooth headset to Hands-Free mode: mono sound, 100-300 ms late. For games, use a cable or a 2.4 GHz dongle, or set Discord > Voice > Input Device to another microphone so the headset stays in stereo mode.'))
+        }
+    }
+    $cat = [string](Get-RegValue $gamesKey 'Scheduling Category'); $sep = Get-RegValue 'HKLM:\SYSTEM\CurrentControlSet\Control\PriorityControl' 'Win32PrioritySeparation'
+    $old = @()
+    if ($cat -eq 'High') { $old += 'Game priority (MMCSS) still uses the High band' }
+    if ($sep -eq 38) { $old += 'Longer CPU turns for the game in front is on' }
+    if ($old) {
+        [void]$ContentPanel.Children.Add((New-CheckCard 'warn' 'Settings that can make sound lag' ("{0}. On Game essentials, apply Game priority (MMCSS) again (it now leaves sound alone) and turn Longer CPU turns off if sound feels late." -f ($old -join '; '))))
+        [void]$ContentPanel.Children.Add((New-ActionCard 0xE7FC 'Open Game essentials' 'Where those two switches are.' 'Open' { Show-Page 'Gaming' }))
+    }
+}
+
 function Add-TweakSections([string]$Id, $Page) {
     $list = @($Tweaks | Where-Object { $_.Cat -eq $Id })
     if (-not $list) {
@@ -6164,6 +6201,7 @@ function Add-TweakSections([string]$Id, $Page) {
         return
     }
     [void]$ContentPanel.Children.Add((New-PageSummary $list))
+    if ($Id -eq 'Audio') { try { Add-AudioChecks } catch { Write-UiLog "Sound check: $($_.Exception.Message)" } }
     $used = @{}
     $groups = @()
     foreach ($s in @($Sections[$Id])) {
@@ -7070,7 +7108,8 @@ function Start-Work([string]$Mode, [hashtable]$Changes = @{}, [bool]$RestorePoin
     # Premium-only actions don't run. Changes are removed in place so the result sheet matches.
     $locked = @(Get-LockedCats)
     if ($Mode -eq 'apply' -and $Changes -and $locked.Count) {
-        $skip = @($Tweaks | Where-Object { $Changes.ContainsKey($_.Id) -and $Changes[$_.Id] -and ($locked -contains $_.Cat) })
+        # Premium-pack switches on free pages (e.g. Sound) are gated by id, not by page.
+        $skip = @($Tweaks | Where-Object { $Changes.ContainsKey($_.Id) -and $Changes[$_.Id] -and (($locked -contains $_.Cat) -or (@($script:PremiumIds) -contains $_.Id)) })
         foreach ($t in $skip) { $Changes.Remove($t.Id) }
         $fnLocked = @($Pages | Where-Object { $_.Type -eq 'fortnite' -and ($locked -contains $_.Id) }).Count -gt 0
         if ($fnLocked -and $Values -and $Values.Count) { $skip += @($Values.Keys); $Values.Clear() }
@@ -7239,7 +7278,7 @@ $WizardSteps = @(
        Blurb = "I'll take you through a few quick steps to make your PC faster and cleaner for games. You can skip any step, and everything can be undone later. I'll make a safety restore point before changing anything." }
     @{ Kind = 'apply'; Glyph = 0xE7FC; Title = 'Speed up games'; Primary = 'Do it'
        Blurb = 'Turn on the settings that make games run smoother and feel more responsive: less delay, and the game you''re playing gets first call on your PC. These are the safe, recommended ones - all reversible, and I make a restore point first.'
-       Cats = @('Gaming', 'NVIDIA', 'AMD', 'Power', 'Network', 'Input', 'Responsiveness') }
+       Cats = @('Gaming', 'Audio', 'NVIDIA', 'AMD', 'Power', 'Network', 'Input', 'Responsiveness') }
     @{ Kind = 'apply'; Glyph = 0xE74D; Title = 'Clean up Windows'; Primary = 'Do it'
        Blurb = 'Remove ads, pop-ups, tracking and background clutter that slow Windows down and get in your way.'
        Cats = @('Privacy', 'Ads', 'System', 'Services', 'Startup') }
