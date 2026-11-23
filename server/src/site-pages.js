@@ -205,6 +205,9 @@ const FEATURES = [
   ['target', 'Game Profiles', 'Finds the supported games installed on your PC (Fortnite, ROB RUN on Steam) and applies a best-performance profile, with a Play button and a free Undo.'],
   ['wifi', 'Network, mouse and power', 'Steadier ping, raw mouse input, the RGF21 Ultimate Performance power plan and a snappier Windows.'],
   ['shield', 'Debloat and privacy', 'Remove ads, Bing, Widgets and Copilot, stop telemetry, uninstall preinstalled apps and trim startup apps.', 'Free'],
+  ['cpu', 'MSI and interrupts', 'Moves your graphics card, mouse and keyboard USB and network card onto their own CPU cores, MSI mode on, and USB controllers that never sleep.'],
+  ['pulse', 'RAM cleaner and DNS', 'Free up standby memory in one click (automatic with Premium) and pick the fastest DNS server after a quick speed test.', 'Free'],
+  ['refresh', 'Clean driver install', 'A clean NVIDIA driver install and the official DDU and NVCleanstall tools. Premium does a one-click clean reinstall.', 'Free'],
 ];
 const SAFETY = [
   ['refresh', 'Restore point first', 'RGF21 can create a Windows restore point before it applies anything, so you can always roll back.'],
@@ -213,9 +216,9 @@ const SAFETY = [
   ['list', 'Nothing hidden', 'Each switch says what it changes, how safe it is and whether a restart is needed.'],
 ];
 const COMPARE = [
-  ['Overview and health checks', 1], ['Free benchmark (before/after score and FPS capture)', 1], ['Game essentials', 1], ['Sound (low-latency audio)', 1], ['Privacy, Ads and Start', 1], ['Connection test, runtimes and drivers', 1],
+  ['Overview and health checks', 1], ['Free benchmark (before/after score and FPS capture)', 1], ['Game essentials', 1], ['Sound (low-latency audio)', 1], ['Privacy, Ads and Start', 1], ['Connection test, runtimes and drivers', 1], ['RAM cleaner and DNS picker', 1], ['Clean driver install (NVIDIA clean install, DDU)', 1],
   ['Quick presets', 0], ['GPU performance (NVIDIA / AMD)', 0], ['Game Profiles (Fortnite, ROB RUN)', 0],
-  ['Mouse and keyboard, Responsiveness, Power', 0], ['Network tweaks', 0], ['System and Services', 0],
+  ['MSI and interrupts (GPU, USB, network)', 0], ['Automatic RAM cleaning and one-click clean driver reinstall', 0], ['Mouse and keyboard, Responsiveness, Power', 0], ['Network tweaks', 0], ['System and Services', 0],
   ['Remove apps and Startup apps', 0], ['Gaming session, Discord, Tools and Restore points', 0],
 ];
 const faq = (v) => [
@@ -335,7 +338,7 @@ ${plansV(v).map((p, k) => `<div class="plan${p.key === 'yearly' || plansV(v).len
 ${planCta(v, u, st, p, ref)}</div>`).join('\n')}
 </div>
 ${pricingActions(v, u, st, loginReady, ref)}
-<div class="freebar rv"><div class="fb"><b>Free</b><span>$0 forever</span></div><p>${n.free} tweaks: Game essentials, Sound, Privacy, Ads and Start, the free benchmark, health checks and automatic updates. No account needed.</p><a class="btn" href="/download">${icon('download')}Download free</a></div>
+<div class="freebar rv"><div class="fb"><b>Free</b><span>$0 forever</span></div><p>${n.free} tweaks: Game essentials, Sound, Privacy, Ads and Start, the free benchmark, RAM cleaner, DNS picker, clean driver install, health checks and automatic updates. No account needed.</p><a class="btn" href="/download">${icon('download')}Download free</a></div>
 <p class="risknote rv">RGF21 changes Windows and game settings: use it at your own risk. A restore point and undo are built in. <a href="/terms#risk">Details</a></p>
 </div></section>
 
