@@ -1,4 +1,4 @@
-// RGF21 launcher (RGF21.exe, still built as CaliTweaks.exe): checks https://rgf21.com/api/version, installs or
+// RGF21 launcher (RGF21.exe, formerly CaliTweaks.exe): checks https://rgf21.com/api/version, installs or
 // updates the app in %LOCALAPPDATA%\CaliTweaks\app after verifying its SHA-256 and RSA signature, updates itself
 // the same way, then starts the app exactly like its .cmd does. Offline or a failed check = start the copy already
 // installed. The splash shows an "Updating RGF21" screen (version X to Y, real download progress, stages, retry)
@@ -32,7 +32,7 @@ namespace CaliTweaks.Launcher
 #if TESTV2
         public const string LauncherVersion = "1.1.1";   // test build only
 #else
-        public const string LauncherVersion = "1.1.0";
+        public const string LauncherVersion = "1.2.0";
 #endif
 #if TESTURL
         static readonly string VersionUrl = Environment.GetEnvironmentVariable("CALI_TEST_VERSION_URL");   // test build only
@@ -47,7 +47,7 @@ namespace CaliTweaks.Launcher
         static string BaseDir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CaliTweaks"); } }
         static string AppDir { get { return Path.Combine(BaseDir, "app"); } }
         static string AppCmd { get { return Path.Combine(AppDir, "cali-tweaks.cmd"); } }
-        static string InstalledExe { get { return Path.Combine(BaseDir, "CaliTweaks.exe"); } }
+        static string InstalledExe { get { return Path.Combine(BaseDir, "RGF21.exe"); } }   // was CaliTweaks.exe before the rename; that old copy keeps working and self-updating
 
         static Splash splash;
 
@@ -68,7 +68,7 @@ namespace CaliTweaks.Launcher
                     if (!got) return 0;
                 }
                 try { if ((int)ServicePointManager.SecurityProtocol != 0) ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; } catch { }
-                UpdateCore.UserAgent = "CaliTweaksLauncher/" + LauncherVersion;
+                UpdateCore.UserAgent = "RGF21Launcher/" + LauncherVersion;
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 splash = new Splash();
@@ -271,12 +271,19 @@ namespace CaliTweaks.Launcher
         {
             try
             {
-                var marker = Path.Combine(BaseDir, "shortcuts.done");
+                var marker = Path.Combine(BaseDir, "shortcuts-rgf21.done");
                 if (File.Exists(marker) || !File.Exists(InstalledExe)) return;
                 var programs = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
                 var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-                MakeShortcut(Path.Combine(programs, "cali tweaks.lnk"));
-                MakeShortcut(Path.Combine(desktop, "cali tweaks.lnk"));
+                bool firstEver = !File.Exists(Path.Combine(BaseDir, "shortcuts.done"));
+                foreach (var dir in new[] { programs, desktop })
+                {
+                    // Rename: swap the old "cali tweaks" shortcut for an "RGF21" one (only where the user still has it).
+                    var oldLnk = Path.Combine(dir, "cali" + " tweaks.lnk");
+                    bool hadOld = File.Exists(oldLnk);
+                    if (firstEver || hadOld) MakeShortcut(Path.Combine(dir, "RGF21.lnk"));
+                    if (hadOld && File.Exists(Path.Combine(dir, "RGF21.lnk"))) try { File.Delete(oldLnk); } catch { }
+                }
                 File.WriteAllText(marker, DateTime.UtcNow.ToString("o"));
             }
             catch (Exception ex) { Log("shortcut: " + ex.Message); }
@@ -295,7 +302,7 @@ namespace CaliTweaks.Launcher
                 lt.InvokeMember("TargetPath", BindingFlags.SetProperty, null, lnk, new object[] { InstalledExe });
                 lt.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, lnk, new object[] { BaseDir });
                 lt.InvokeMember("IconLocation", BindingFlags.SetProperty, null, lnk, new object[] { InstalledExe + ",0" });
-                lt.InvokeMember("Description", BindingFlags.SetProperty, null, lnk, new object[] { "RGF21 - Windows tuned for games" });
+                lt.InvokeMember("Description", BindingFlags.SetProperty, null, lnk, new object[] { "RGF21 - Windows, tuned for games" });
                 lt.InvokeMember("Save", BindingFlags.InvokeMethod, null, lnk, null);
                 Marshal.FinalReleaseComObject(lnk);
             }

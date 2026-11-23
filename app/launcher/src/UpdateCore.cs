@@ -1,4 +1,4 @@
-// cali tweaks launcher - update logic (no UI). Shared by the Windows launcher and the Linux unit tests.
+// RGF21 launcher - update logic (no UI). Shared by the Windows launcher and the Linux unit tests.
 // Every downloaded file must match BOTH the SHA-256 in /api/version AND an RSA (PKCS#1 v1.5, SHA-256)
 // signature made with the update-signing key that only lives on the server. The signed message is
 //   "cali-tweaks-update|v1|<kind>|<version>|<sha256 hex>"   (kind = "app" or "launcher")
@@ -211,7 +211,7 @@ namespace CaliTweaks.Launcher
         }
 
         // ---------------- HTTP ----------------
-        public static string UserAgent = "CaliTweaksLauncher";
+        public static string UserAgent = "RGF21Launcher";
 
         public static string HttpGetString(string url, int timeoutMs)
         {
