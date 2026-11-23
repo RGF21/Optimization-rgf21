@@ -235,3 +235,10 @@ test('undoItem keeps Off data only', () => {
   const u = undoItem({ Id: 'p', Cat: 'Power', Name: 'P', Level: 'Safe', Rec: true, Desc: 'secret desc', Info: 'x', Power: { Sub: 's', Set: 't', On: 0, Off: 1, Label: 'l' } });
   assert.deepEqual(u, { Id: 'p', Cat: 'Power', Name: 'P', Power: { Sub: 's', Set: 't', Off: 1 } });
 });
+
+test('validatePack: Page names a newer app page (4.4.2 Interrupts) while Cat stays for older apps', () => {
+  const base = { Id: 'x-irq', Cat: 'Network', Name: 'X', Level: 'Moderate', Rec: false, Desc: 'd', Reg: [{ P: 'HKLM:\\SOFTWARE\\X', N: 'v', On: 1, Off: null }] };
+  assert.deepEqual(validatePack({ tweaks: [{ ...base, Page: 'Interrupts' }], engine: 'function Invoke-PremiumAction {}' }).errors, []);
+  assert.match(validatePack({ tweaks: [{ ...base, Page: 'Nope' }], engine: 'function Invoke-PremiumAction {}' }).errors.join(';'), /Page must be one of Interrupts/);
+  assert.ok(!('Page' in undoItem({ ...base, Page: 'Interrupts' })));
+});

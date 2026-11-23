@@ -26,11 +26,13 @@ import { HWID_RE, verifyToken, createRateLimiter, discordUser } from './hwid.js'
 export const PACK_FORMAT = 1;
 export const PREMIUM_CATS = ['Presets', 'Benchmark', 'NVIDIA', 'AMD', 'Fortnite', 'GameGpu', 'GameSession', 'Profiles',
   'LaptopPower', 'Audio', 'Input', 'Responsiveness', 'Power', 'System', 'Services', 'Network', 'Debloat', 'Startup', 'Discord', 'Restore', 'Tools'];
+// Pages added in a later app: a tweak names one in Page and keeps an older Cat for older apps (4.4.2: Interrupts).
+export const NEWER_PAGES = ['Interrupts'];
 const LEVELS = ['Safe', 'Moderate', 'Advanced'];
 const REG_TYPES = ['DWord', 'QWord', 'String', 'ExpandString', 'Binary', 'MultiString'];
 const SVC_START = ['auto', 'demand', 'delayed-auto', 'disabled'];
 const KNOWN_KEYS = new Set(['Id', 'Cat', 'Name', 'Level', 'Rec', 'After', 'Section', 'Desc', 'Info', 'Missing', 'Available', 'Cpu',
-  'Reg', 'Svc', 'Tasks', 'Power', 'Nv', 'Ini', 'Detect', 'Apply', 'Revert', 'Live']);
+  'Reg', 'Svc', 'Tasks', 'Power', 'Nv', 'Ini', 'Detect', 'Apply', 'Revert', 'Live', 'Page']);
 const MECHANISMS = ['Reg', 'Svc', 'Tasks', 'Power', 'Nv', 'Ini', 'Apply'];
 const TAGS = ['$ps', '$long', '$double', '$bytes'];
 const TOKEN_RE = /^[A-Za-z0-9._~+/=-]{10,200}$/;
@@ -86,6 +88,7 @@ export function validatePack({ tweaks, engine = '', ui = '' }) {
     else if (ids.has(t.Id)) errors.push(`${w}: duplicate Id`);
     else ids.add(t.Id);
     if (!PREMIUM_CATS.includes(t.Cat)) errors.push(`${w}: Cat must be one of the Premium pages: ${PREMIUM_CATS.join(', ')}`);
+    if ('Page' in t && !NEWER_PAGES.includes(t.Page)) errors.push(`${w}: Page must be one of ${NEWER_PAGES.join(', ')} (Cat stays the page older apps use)`);
     if (typeof t.Name !== 'string' || !t.Name.trim()) errors.push(`${w}: Name is required`);
     if (typeof t.Desc !== 'string') errors.push(`${w}: Desc is required`);
     if (!LEVELS.includes(t.Level)) errors.push(`${w}: Level must be Safe, Moderate or Advanced`);

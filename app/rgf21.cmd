@@ -20,7 +20,7 @@ param([string]$SelfPath)
   nothing else and works on Windows 10 and 11. The first lines are a tiny
   launcher; everything after them is PowerShell.
 #>
-$AppVersion = '4.4.1'
+$AppVersion = '4.4.2'
 
 # Discord sign-in: the app only opens after you connect a Discord account.
 # Make an application at https://discord.com/developers/applications, add
@@ -57,9 +57,10 @@ $PremiumTeaser = @{
     'AMD' = @('Flip queue size: 1 frame', 'ULPS off (card never powers down)', 'Core clock deep sleep off', 'DMA power gating off', 'Memory stutter mode off', 'AMD telemetry and update tasks off', 'Radeon Software doesn''t start with Windows', 'AMD Crash Defender off', 'AMD External Events Utility off', 'AMD HD Audio off')
     'Discord' = @('Discord hardware acceleration off', 'Discord runs at below-normal priority')
     'Fortnite' = @('Fortnite: Competitive (max FPS) profile', 'ROB RUN: best-performance Windows profile', 'Play button for each installed game', 'V-Sync off', 'Dynamic resolution off', 'Mouse acceleration off', 'Energy saving off', 'Lumen, Nanite and anti-aliasing off', 'Motion blur off', 'Grass off', 'FPS counter on', 'Lobby videos off', '3D headphones', 'Lock the settings file')
+    'Interrupts' = @('Graphics card interrupts on their own core', 'Graphics card on MSI interrupts', 'Mouse and keyboard USB on their own core', 'Network card on MSI interrupts', 'Interrupt moderation off')
     'Input' = @('Mouse acceleration off', 'Mouse Keys shortcut off', 'Keyboard and mouse never sleep', 'Fastest key repeat', 'Alt+Shift language switching off')
     'NVIDIA' = @('Low latency mode: On', 'Power management: prefer maximum performance', 'Preferred refresh rate: highest available', 'Vertical sync: force off', 'Maximum performance everywhere', 'Texture filtering: high performance', 'DLSS: newest model in every game', 'Shader cache: unlimited', 'OpenGL games: 1 frame queued', 'Threaded optimization: On', 'Vulkan and OpenGL present through DirectX', 'NVIDIA telemetry off', 'Ansel off', 'NVIDIA telemetry and update tasks off', 'NVIDIA Control Panel off the desktop menu', 'NVIDIA HD Audio off', 'NVIDIA Display Container off', 'NVIDIA App off (stays installed)', 'NVIDIA network service off', 'NVIDIA GameStream service off', 'NVIDIA tray icon off')
-    'Network' = @('Match packet size (MTU) to your line', 'Interrupt moderation off', 'Network card: all power saving off', 'Network card: strip to gaming essentials', 'Network card never sleeps', 'Network card on MSI interrupts', 'Nagle and delayed ACK off', 'No network throttling', 'Network data usage monitor off', 'Game traffic priority (QoS)', 'No uploading updates to other PCs', 'Cap background update downloads', 'LLMNR off')
+    'Network' = @('Match packet size (MTU) to your line', 'Network card: all power saving off', 'Network card: strip to gaming essentials', 'Network card never sleeps', 'Nagle and delayed ACK off', 'No network throttling', 'Network data usage monitor off', 'Game traffic priority (QoS)', 'No uploading updates to other PCs', 'Cap background update downloads', 'LLMNR off')
     'Power' = @('Use the RGF21 Ultimate Performance plan', 'No CPU power throttling', 'USB selective suspend off', 'USB 3 link power saving off', 'PCIe link power saving off', 'Fast Startup off', 'Hibernation off')
     'Responsiveness' = @('Instant menus', 'Window and taskbar animations off', 'Transparency effects off', 'No startup app delay', 'Store apps can''t run in the background', 'Edge doesn''t run in the background')
     'Services' = @('Downloaded Maps Manager', 'Retail demo', 'Error reporting', 'Phone service', 'Parental controls', 'NFC payments and Wallet', 'Distributed link tracking', 'Developer diagnostics', 'Event forwarding and performance logs', 'Windows Insider', 'Media sharing', 'AllJoyn router', 'Smart cards', 'Domain sign-in', 'Offline files', 'Sensors', 'Mobile hotspot', 'Remote management (WinRM)', 'Rarely used network services', 'Embedded mode', 'Hyper-V services', 'Bluetooth', 'Dynamic Lock', 'Camera frame server', 'Scanners and cameras (WIA)', 'Remote Desktop host', 'Printing', 'AutoPlay', 'Location', 'Windows Hello face and fingerprint', 'Network discovery', 'Internet connection sharing', 'Distributed transactions', 'Diagnostic policy', 'Program compatibility assistant', 'Secondary logon', 'SysMain (Superfetch)', 'Windows Search indexing', 'Xbox services')
@@ -867,9 +868,22 @@ function ConvertFrom-PackValue($v) {
 }
 
 # The Premium switches of the loaded pack ($script:PackTweaks = its parsed 'tweaks'); none without one.
+# 4.4.2: some pack tweaks show on a page older apps don't have. The pack keeps their old Cat (so 4.4.1
+# still shows them where they were); this app moves them by Id, or by the tweak's optional Page field.
 function Get-PremiumTweaks {
     if (-not $script:PackTweaks) { return }
-    foreach ($x in @($script:PackTweaks)) { ConvertFrom-PackValue $x }
+    $ownPages = @('Interrupts')   # pages added after 4.4.1 that a pack tweak may name in Page
+    $moves = @{ 'gpu-irq-affinity' = 'Interrupts'; 'gpu-msi' = 'Interrupts'; 'usb-irq-affinity' = 'Interrupts'; 'nic-msi' = 'Interrupts'; 'interrupt-moderation' = 'Interrupts' }
+    foreach ($x in @($script:PackTweaks)) {
+        $t = ConvertFrom-PackValue $x
+        if ($t -is [hashtable]) {
+            $to = $null
+            if ($t.Page -and $ownPages -contains [string]$t.Page) { $to = [string]$t.Page }
+            elseif ($moves.ContainsKey([string]$t.Id)) { $to = $moves[[string]$t.Id] }
+            if ($to) { $t.Cat = $to }
+        }
+        $t
+    }
     if (Get-Command Get-PackDynamicTweaks -ErrorAction SilentlyContinue) { Get-PackDynamicTweaks }
 }
 
@@ -3041,54 +3055,57 @@ $ErrorActionPreference = 'Continue'   # the engine sets Stop; the window must ne
 $InstallItems =@(Get-InstallItems | Where-Object { $_.Needs -ne 'NVIDIA' -or $HasNvidia })
 $TweakCount = @($Tweaks | Where-Object { $_.Kind -ne 'startup' }).Count
 
-# Every page belongs to one of five top tabs (Tab). Inside a tab, pages show as a row of pills
-# (Pill = the short label on that pill). This keeps the sidebar to five entries plus More.
+# Every page belongs to one sidebar group (Tab); the sidebar lists the pages of each group under a
+# small header, in this order (4.4.2: regrouped - Home, Performance, Games, Network, Windows, Apps, More).
+# Page Ids never change: tweak Cat, saved state and presets all use them.
 $Pages = @(
-    @{ Id = 'Overview';       Type = 'overview'; Glyph = 0xE80F; Title = 'Overview';           Tab = 'Overview'; Pill = 'Overview';        Desc = 'Your PC at a glance: how much is tuned, health checks and hardware.' }
-    @{ Id = 'Presets';        Type = 'presets';  Glyph = 0xEC4A; Title = 'Quick presets';      Tab = 'Overview'; Pill = 'Presets';         Premium = $true; Desc = 'Ready-made bundles for different goals - Safe starter, Balanced, Max FPS and Privacy - that you can compare and apply in one click.' }
-    @{ Id = 'Benchmark';      Type = 'benchmark'; Glyph = 0xE916; Title = 'Benchmark';          Tab = 'Overview'; Pill = 'Benchmark';       Desc = 'Measure how snappy your PC is - timer precision, responsiveness and CPU speed - before and after tuning, and see the difference.' }
-    @{ Id = 'Gaming';         Type = 'tweaks';   Glyph = 0xE7FC; Title = 'Game essentials';    Tab = 'Gaming';   Pill = 'Essentials';      Desc = 'The core switches that give games priority and lower latency on your GPU.' }
-    @{ Id = 'Audio';          Type = 'tweaks';   Glyph = 0xE767; Title = 'Sound';              Tab = 'Gaming';   Pill = 'Sound';           Desc = 'Less delay and no crackle: Windows sound processing, call ducking and sound devices that sleep. Plus a quick check of your output device.' }
-    @{ Id = 'GPU';            Type = 'gpu';      Glyph = 0xE7F4; Title = 'GPU performance';    Tab = 'Gaming';   Pill = 'GPU';             Premium = $true; Desc = 'Driver tweaks for your graphics card. Pick NVIDIA or AMD.' }
-    @{ Id = 'NVIDIA';         Type = 'nvidia';   Glyph = 0xE7F4; Title = 'GPU performance';    Tab = 'Gaming';   Pill = 'GPU';             Premium = $true; Hidden = $true; Desc = 'A low-latency driver profile and a stripped-down driver: less input delay, no telemetry, nothing running that games don''t need.' }
-    @{ Id = 'AMD';            Type = 'amd';      Glyph = 0xE950; Title = 'GPU performance';    Tab = 'Gaming';   Pill = 'GPU';             Premium = $true; Hidden = $true; Desc = 'Advanced Radeon driver tweaks: lower latency, steady clocks and a stripped-down Radeon Software. Most need a restart.' }
-    @{ Id = 'Fortnite';       Type = 'fortnite'; Glyph = 0xE7FC; Title = 'Game Profiles';      Tab = 'Gaming';   Pill = 'Game Profiles';   Premium = $true; Desc = 'One-click best-performance profiles for the supported games installed on this PC (Fortnite, ROB RUN), a Play button, and every Fortnite setting.' }
-    @{ Id = 'GameGpu';        Type = 'gamegpu';  Glyph = 0xE7F4; Title = 'Which GPU games use'; Tab = 'Gaming';   Pill = 'Game GPU';        Premium = $true; Desc = 'On a laptop with two graphics chips, force each game onto the fast dedicated card instead of the slow built-in one.' }
-    @{ Id = 'GameSession';    Type = 'session';  Glyph = 0xE769; Title = 'Gaming session';      Tab = 'Gaming';   Pill = 'Session';         Premium = $true; Desc = 'Freeze the background apps you choose while you play, then bring them back exactly as they were when you stop.' }
-    @{ Id = 'Profiles';       Type = 'profiles'; Glyph = 0xE7FC; Title = 'Game settings';        Tab = 'Gaming';   Pill = 'Game settings';   Premium = $true; Desc = 'Curated competitive settings for popular games - Valorant, CS2, Apex, Overwatch 2, Warzone and more - that you apply in each game''s own menu.' }
-    @{ Id = 'LaptopPower';    Type = 'laptoppower'; Glyph = 0xE859; Title = 'Battery and heat';  Tab = 'Gaming';   Pill = 'Battery';         Premium = $true; Desc = 'Switch the Windows Power Mode to trade speed against heat, fan noise and battery life. Instant and reversible.' }
-    @{ Id = 'Input';          Type = 'tweaks';   Glyph = 0xE962; Title = 'Mouse and keyboard'; Tab = 'Gaming';   Pill = 'Mouse & keys';    Premium = $true; Desc = 'Raw mouse movement and no accidental pop-ups or sleeping devices.' }
-    @{ Id = 'Responsiveness'; Type = 'tweaks';   Glyph = 0xEC4A; Title = 'Responsiveness';     Tab = 'Gaming';   Pill = 'Snappiness';      Premium = $true; Desc = 'Make Windows feel snappier and keep background apps out of the way.' }
-    @{ Id = 'Power';          Type = 'tweaks';   Glyph = 0xE945; Title = 'Power';              Tab = 'Gaming';   Pill = 'Power';           Premium = $true; Desc = 'The RGF21 Ultimate Performance plan, and the power saving that adds latency.' }
-    @{ Id = 'Privacy';        Type = 'tweaks';   Glyph = 0xEA18; Title = 'Privacy';            Tab = 'Windows';  Pill = 'Privacy';         Desc = 'Stop Windows collecting and sending data about how you use your PC.' }
-    @{ Id = 'Ads';            Type = 'tweaks';   Glyph = 0xE733; Title = 'Ads and Start';      Tab = 'Windows';  Pill = 'Ads & Start';     Desc = 'Remove ads, suggestions, Bing, Widgets, Copilot and Recall from Windows.' }
-    @{ Id = 'System';         Type = 'tweaks';   Glyph = 0xE950; Title = 'System';             Tab = 'Windows';  Pill = 'System';          Premium = $true; Desc = 'Deeper Windows settings: updates, memory, file system and Defender.' }
-    @{ Id = 'Services';       Type = 'tweaks';   Glyph = 0xE9F5; Title = 'Services';           Tab = 'Windows';  Pill = 'Services';        Premium = $true; Desc = 'Windows services a gaming PC doesn''t need. On = Disabled. Most only start when needed, so this mainly stops them waking up in the background.' }
-    @{ Id = 'Network';        Type = 'tweaks';   Glyph = 0xE839; Title = 'Network';            Tab = 'Network';  Pill = 'Tweaks';          Premium = $true; Desc = 'Lower and steadier ping: network card, packet size and traffic priority.' }
-    @{ Id = 'Connection';     Type = 'nettest';  Glyph = 0xEC05; Title = 'Connection test';    Tab = 'Network';  Pill = 'Connection test'; Desc = 'Ping, jitter and packet loss to your router, the internet and game-server data centers, plus a check for lag spikes when your line is busy.' }
-    @{ Id = 'Install';        Type = 'install';  Glyph = 0xE896; Title = 'Install';            Tab = 'Apps';     Pill = 'Install';         Desc = 'Install the runtimes games need (Visual C++, DirectX, .NET) plus launchers and tools, straight from winget.' }
-    @{ Id = 'Debloat';        Type = 'debloat';  Glyph = 0xE74D; Title = 'Remove apps';        Tab = 'Apps';     Pill = 'Remove apps';     Premium = $true; Desc = 'A built-in uninstaller: search every app on this PC and remove it, and clear out the preinstalled Windows bloat in one click.' }
-    @{ Id = 'Startup';        Type = 'tweaks';   Glyph = 0xE7B5; Title = 'Startup apps';       Tab = 'Apps';     Pill = 'Startup';         Premium = $true; Desc = 'Choose which apps start with Windows. On = starts with Windows. The same switches as Task Manager > Startup apps.' }
-    @{ Id = 'Discord';        Type = 'discord';  Glyph = 0xE8BD; Title = 'Discord';            Tab = 'More';     Pill = 'Discord';         Premium = $true; Desc = 'Make Discord lighter while you play: less GPU and CPU use, no leftover junk.' }
-    @{ Id = 'Restore';        Type = 'restore';  Glyph = 0xE81C; Title = 'Restore points';     Tab = 'More';     Pill = 'Restore';         Premium = $true; Desc = 'Put Windows back the way it was at an earlier point. Restoring undoes settings, drivers and programs changed since then and restarts your PC; your own files are not touched.' }
-    @{ Id = 'Tools';          Type = 'tools';    Glyph = 0xE90F; Title = 'Tools';              Tab = 'More';     Pill = 'Tools';           Premium = $true; Desc = 'One-click maintenance, restore points and profiles.' }
-    @{ Id = 'Drivers';        Type = 'drivers';  Glyph = 0xE950; Title = 'Drivers';            Tab = 'More';     Pill = 'Drivers';         Desc = 'See your graphics, network and device drivers, how old they are, and open the official place to update them. This status page doesn''t download drivers; an optional automatic NVIDIA install lives on the Install page.' }
-    @{ Id = 'Settings';       Type = 'settings'; Glyph = 0xE713; Title = 'Settings';           Tab = 'More';     Pill = 'Settings';        Desc = 'App settings: automatic bug reports and privacy.' }
-    @{ Id = 'Activate';       Type = 'activate'; Glyph = 0xE785; Title = 'Premium';            Tab = 'More';     Pill = 'Premium';         Desc = 'Unlock every page: Premium turns on automatically when your Discord account has it, or enter a license key. Check your status here.' }
+    @{ Id = 'Overview';       Type = 'overview';    Glyph = 0xE80F; Title = 'Overview';                  Tab = 'Overview';     Pill = 'Overview';        Desc = 'Your PC at a glance: how much is tuned, health checks and hardware.' }
+    @{ Id = 'Presets';        Type = 'presets';     Glyph = 0xEC4A; Title = 'Presets';                   Tab = 'Overview';     Pill = 'Presets';         Premium = $true; Desc = 'Ready-made bundles for different goals - Safe starter, Balanced, Max FPS and Privacy - that you can compare and apply in one click.' }
+    @{ Id = 'Benchmark';      Type = 'benchmark';   Glyph = 0xE916; Title = 'Benchmark';                 Tab = 'Overview';     Pill = 'Benchmark';       Desc = 'Measure how snappy your PC is - timer precision, responsiveness and CPU speed - before and after tuning, and see the difference.' }
+    @{ Id = 'Gaming';         Type = 'tweaks';      Glyph = 0xE7FC; Title = 'Game essentials';           Tab = 'Performance';  Pill = 'Essentials';      Desc = 'The core switches that give games priority and lower latency on your GPU.' }
+    @{ Id = 'GPU';            Type = 'gpu';         Glyph = 0xE7F4; Title = 'Graphics card';             Tab = 'Performance';  Pill = 'GPU';             Premium = $true; Desc = 'Driver tweaks for your graphics card. Pick NVIDIA or AMD.' }
+    @{ Id = 'NVIDIA';         Type = 'nvidia';      Glyph = 0xE7F4; Title = 'Graphics card';             Tab = 'Performance';  Pill = 'GPU';             Premium = $true; Hidden = $true; Desc = 'A low-latency driver profile and a stripped-down driver: less input delay, no telemetry, nothing running that games don''t need.' }
+    @{ Id = 'AMD';            Type = 'amd';         Glyph = 0xE950; Title = 'Graphics card';             Tab = 'Performance';  Pill = 'GPU';             Premium = $true; Hidden = $true; Desc = 'Advanced Radeon driver tweaks: lower latency, steady clocks and a stripped-down Radeon Software. Most need a restart.' }
+    @{ Id = 'Interrupts';     Type = 'tweaks';      Glyph = 0xE9D9; Title = 'MSI and interrupts';        Tab = 'Performance';  Pill = 'MSI & IRQ';       Premium = $true; Desc = 'Which CPU core handles your graphics card, your mouse and keyboard USB and your network card, and whether they use MSI interrupts. Advanced: run the Benchmark before and after, and turn a switch off again if anything stutters.' }
+    @{ Id = 'Power';          Type = 'tweaks';      Glyph = 0xE945; Title = 'Power';                     Tab = 'Performance';  Pill = 'Power';           Premium = $true; Desc = 'The RGF21 Ultimate Performance plan, and the power saving that adds latency.' }
+    @{ Id = 'LaptopPower';    Type = 'laptoppower'; Glyph = 0xE859; Title = 'Battery and heat';          Tab = 'Performance';  Pill = 'Battery';         Premium = $true; Desc = 'Switch the Windows Power Mode to trade speed against heat, fan noise and battery life. Instant and reversible.' }
+    @{ Id = 'Input';          Type = 'tweaks';      Glyph = 0xE962; Title = 'Mouse and keyboard';        Tab = 'Performance';  Pill = 'Mouse & keys';    Premium = $true; Desc = 'Raw mouse movement and no accidental pop-ups or sleeping devices.' }
+    @{ Id = 'Audio';          Type = 'tweaks';      Glyph = 0xE767; Title = 'Sound';                     Tab = 'Performance';  Pill = 'Sound';           Desc = 'Less delay and no crackle: Windows sound processing, call ducking and sound devices that sleep. Plus a quick check of your output device.' }
+    @{ Id = 'Responsiveness'; Type = 'tweaks';      Glyph = 0xEC4A; Title = 'Responsiveness';            Tab = 'Performance';  Pill = 'Snappiness';      Premium = $true; Desc = 'Make Windows feel snappier and keep background apps out of the way.' }
+    @{ Id = 'Fortnite';       Type = 'fortnite';    Glyph = 0xE7FC; Title = 'Game profiles';             Tab = 'Games';        Pill = 'Game Profiles';   Premium = $true; Desc = 'One-click best-performance profiles for the supported games installed on this PC (Fortnite, ROB RUN), a Play button, and every Fortnite setting.' }
+    @{ Id = 'Profiles';       Type = 'profiles';    Glyph = 0xE7FC; Title = 'Game settings';             Tab = 'Games';        Pill = 'Game settings';   Premium = $true; Desc = 'Curated competitive settings for popular games - Valorant, CS2, Apex, Overwatch 2, Warzone and more - that you apply in each game''s own menu.' }
+    @{ Id = 'GameGpu';        Type = 'gamegpu';     Glyph = 0xE7F4; Title = 'GPU per game';              Tab = 'Games';        Pill = 'GPU per game';    Premium = $true; Desc = 'On a laptop with two graphics chips, force each game onto the fast dedicated card instead of the slow built-in one.' }
+    @{ Id = 'GameSession';    Type = 'session';     Glyph = 0xE769; Title = 'Game session';              Tab = 'Games';        Pill = 'Session';         Premium = $true; Desc = 'Freeze the background apps you choose while you play, then bring them back exactly as they were when you stop.' }
+    @{ Id = 'Discord';        Type = 'discord';     Glyph = 0xE8BD; Title = 'Discord';                   Tab = 'Games';        Pill = 'Discord';         Premium = $true; Desc = 'Make Discord lighter while you play: less GPU and CPU use, no leftover junk.' }
+    @{ Id = 'Network';        Type = 'tweaks';      Glyph = 0xE839; Title = 'Network tweaks';            Tab = 'Network';      Pill = 'Tweaks';          Premium = $true; Desc = 'Lower and steadier ping: network card, packet size and traffic priority.' }
+    @{ Id = 'Connection';     Type = 'nettest';     Glyph = 0xEC05; Title = 'Connection test';           Tab = 'Network';      Pill = 'Connection test'; Desc = 'Ping, jitter and packet loss to your router, the internet and game-server data centers, plus a check for lag spikes when your line is busy.' }
+    @{ Id = 'System';         Type = 'tweaks';      Glyph = 0xE950; Title = 'System';                    Tab = 'Windows';      Pill = 'System';          Premium = $true; Desc = 'Deeper Windows settings: updates, memory, file system and Defender.' }
+    @{ Id = 'Services';       Type = 'tweaks';      Glyph = 0xE9F5; Title = 'Services';                  Tab = 'Windows';      Pill = 'Services';        Premium = $true; Desc = 'Windows services a gaming PC doesn''t need. On = Disabled. Most only start when needed, so this mainly stops them waking up in the background.' }
+    @{ Id = 'Privacy';        Type = 'tweaks';      Glyph = 0xEA18; Title = 'Privacy';                   Tab = 'Windows';      Pill = 'Privacy';         Desc = 'Stop Windows collecting and sending data about how you use your PC.' }
+    @{ Id = 'Ads';            Type = 'tweaks';      Glyph = 0xE733; Title = 'Ads and Start';             Tab = 'Windows';      Pill = 'Ads & Start';     Desc = 'Remove ads, suggestions, Bing, Widgets, Copilot and Recall from Windows.' }
+    @{ Id = 'Startup';        Type = 'tweaks';      Glyph = 0xE7B5; Title = 'Startup apps';              Tab = 'Windows';      Pill = 'Startup';         Premium = $true; Desc = 'Choose which apps start with Windows. On = starts with Windows. The same switches as Task Manager > Startup apps.' }
+    @{ Id = 'Install';        Type = 'install';     Glyph = 0xE896; Title = 'Install apps';              Tab = 'Apps';         Pill = 'Install';         Desc = 'Install the runtimes games need (Visual C++, DirectX, .NET) plus launchers and tools, straight from winget.' }
+    @{ Id = 'Debloat';        Type = 'debloat';     Glyph = 0xE74D; Title = 'Remove apps';               Tab = 'Apps';         Pill = 'Remove apps';     Premium = $true; Desc = 'A built-in uninstaller: search every app on this PC and remove it, and clear out the preinstalled Windows bloat in one click.' }
+    @{ Id = 'Drivers';        Type = 'drivers';     Glyph = 0xE950; Title = 'Drivers';                   Tab = 'Apps';         Pill = 'Drivers';         Desc = 'See your graphics, network and device drivers, how old they are, and open the official place to update them. This status page doesn''t download drivers; an optional automatic NVIDIA install lives on the Install page.' }
+    @{ Id = 'Restore';        Type = 'restore';     Glyph = 0xE81C; Title = 'Restore points';            Tab = 'More';         Pill = 'Restore';         Premium = $true; Desc = 'Put Windows back the way it was at an earlier point. Restoring undoes settings, drivers and programs changed since then and restarts your PC; your own files are not touched.' }
+    @{ Id = 'Tools';          Type = 'tools';       Glyph = 0xE90F; Title = 'Tools';                     Tab = 'More';         Pill = 'Tools';           Premium = $true; Desc = 'One-click maintenance, restore points and profiles.' }
+    @{ Id = 'Settings';       Type = 'settings';    Glyph = 0xE713; Title = 'Settings';                  Tab = 'More';         Pill = 'Settings';        Desc = 'App settings: automatic bug reports and privacy.' }
+    @{ Id = 'Activate';       Type = 'activate';    Glyph = 0xE785; Title = 'Premium';                   Tab = 'More';         Pill = 'Premium';         Desc = 'Unlock every page: Premium turns on automatically when your Discord account has it, or enter a license key. Check your status here.' }
 )
 # Game Profiles (the old Fortnite page) always shows: it lists the supported games installed here.
 $Pages = @($Pages | Where-Object { $_.Type -ne 'laptoppower' -or $IsLaptop })
 # Pages made of switches: they get counts, a dot for pending changes and the preset buttons.
 $SwitchPages = 'tweaks', 'discord', 'nvidia', 'amd', 'fortnite'
 
-# The five top tabs (plus More), in sidebar order. Each gathers the pages whose Tab matches.
+# The sidebar groups, in order. Each gathers the pages whose Tab matches.
 $Tabs = @(
-    @{ Id = 'Overview'; Title = 'Overview'; Glyph = 0xE80F }
-    @{ Id = 'Gaming';   Title = 'Gaming';   Glyph = 0xE7FC }
-    @{ Id = 'Windows';  Title = 'Windows';  Glyph = 0xE770 }
-    @{ Id = 'Network';  Title = 'Network';  Glyph = 0xE839 }
-    @{ Id = 'Apps';     Title = 'Apps';     Glyph = 0xE896 }
-    @{ Id = 'More';     Title = 'More';     Glyph = 0xE712; Bottom = $true }
+    @{ Id = 'Overview';    Title = 'Home';        Glyph = 0xE80F }
+    @{ Id = 'Performance'; Title = 'Performance'; Glyph = 0xEC4A }
+    @{ Id = 'Games';       Title = 'Games';       Glyph = 0xE7FC }
+    @{ Id = 'Network';     Title = 'Network';     Glyph = 0xE839 }
+    @{ Id = 'Windows';     Title = 'Windows';     Glyph = 0xE770 }
+    @{ Id = 'Apps';        Title = 'Apps';        Glyph = 0xE896 }
+    @{ Id = 'More';        Title = 'More';        Glyph = 0xE712; Bottom = $true }
 )
 $script:TabNav   = @{}   # tab id -> its sidebar controls
 $script:TabChild = @{}   # tab id -> the page last shown in it
@@ -5960,6 +5977,11 @@ function Open-Page([string]$Id) {
 # --- Page sections ---------------------------------------------------------------------------------
 # How the switches on each page are grouped, in order. Anything not listed lands in "More".
 $Sections = @{
+    Interrupts = @(
+        @{ Title = 'Graphics card'; Glyph = 0xE7F4; Desc = 'Which core handles the card, and MSI mode.'; Ids = 'gpu-irq-affinity', 'gpu-msi' }
+        @{ Title = 'Mouse and keyboard'; Glyph = 0xE962; Desc = 'The USB controller your mouse and keyboard use.'; Ids = 'usb-irq-affinity' }
+        @{ Title = 'Network card'; Glyph = 0xE839; Desc = 'How the network card signals new packets.'; Ids = 'nic-msi', 'interrupt-moderation' }
+    )
     AMD = @(
         @{ Title = 'Latency'; Glyph = 0xEC4A; Desc = 'Fewer frames waiting, no power-down stutter.'; Ids = 'amd-flipqueue', 'amd-ulps' }
         @{ Title = 'Clocks and power (advanced)'; Glyph = 0xE945; Desc = 'Keep parts of the card awake for steadier frame times. More heat at idle.'; Ids = 'amd-deepsleep', 'amd-powergating', 'amd-stutter' }
@@ -7278,7 +7300,7 @@ $WizardSteps = @(
        Blurb = "I'll take you through a few quick steps to make your PC faster and cleaner for games. You can skip any step, and everything can be undone later. I'll make a safety restore point before changing anything." }
     @{ Kind = 'apply'; Glyph = 0xE7FC; Title = 'Speed up games'; Primary = 'Do it'
        Blurb = 'Turn on the settings that make games run smoother and feel more responsive: less delay, and the game you''re playing gets first call on your PC. These are the safe, recommended ones - all reversible, and I make a restore point first.'
-       Cats = @('Gaming', 'Audio', 'NVIDIA', 'AMD', 'Power', 'Network', 'Input', 'Responsiveness') }
+       Cats = @('Gaming', 'Audio', 'NVIDIA', 'AMD', 'Power', 'Network', 'Interrupts', 'Input', 'Responsiveness') }
     @{ Kind = 'apply'; Glyph = 0xE74D; Title = 'Clean up Windows'; Primary = 'Do it'
        Blurb = 'Remove ads, pop-ups, tracking and background clutter that slow Windows down and get in your way.'
        Cats = @('Privacy', 'Ads', 'System', 'Services', 'Startup') }
