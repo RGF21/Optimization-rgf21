@@ -1227,10 +1227,12 @@ function Invoke-Action([string]$Id) {
     }
     # Premium actions come with the server pack (memory only).
     if (Get-Command Invoke-PremiumAction -ErrorAction SilentlyContinue) { if (Invoke-PremiumAction $Id) { return } }
-    if ($Id -like 'uninstall*' -or @('clean-temp', 'flush-dns', 'restart-explorer', 'discord-clean', 'nv-shader-cache', 'nv-leftovers', 'fn-competitive') -contains $Id -or $Id -like 'gp-apply:*') {
+    if ($Id -like 'uninstall*' -or @('clean-temp', 'flush-dns', 'restart-explorer', 'discord-clean', 'nv-shader-cache', 'nv-leftovers', 'fn-competitive') -contains $Id -or $Id -like 'gp-apply:*' -or $Id -like 'mem-auto-on|*') {
         Write-Log 'Skipped: that is a Premium feature and Premium isn''t loaded.'
         return
     }
+    # Free actions come with the free pack (4.4.2: RAM cleaner, DNS picker).
+    if (Get-Command Invoke-FreeAction -ErrorAction SilentlyContinue) { if (Invoke-FreeAction $Id) { return } }
     if ($Id -like 'gp-restore:*') { Restore-GameWinTweaks $Id.Substring(11); $sync.After['recheck'] = $true; return }
     switch ($Id) {
         'premium-locked'   { Write-Log 'Skipped: that is a Premium feature and Premium isn''t active.' }
@@ -2059,7 +2061,7 @@ function Restart-CaliTweaks {
 # lapsed subscriber can always roll back what Premium changed.
 $PremiumActions = 'clean-temp', 'flush-dns', 'restart-explorer', 'discord-clean', 'nv-shader-cache', 'nv-leftovers', 'fn-competitive'
 function Test-IsPremiumActionId([string]$Id) {
-    ($PremiumActions -contains $Id) -or ($Id -like 'gp-apply:*') -or ($Id -like 'uninstall|*') -or ($Id -like 'uninstall-multi|*') -or ($Id -eq 'uninstall-rec')
+    ($PremiumActions -contains $Id) -or ($Id -like 'gp-apply:*') -or ($Id -like 'uninstall|*') -or ($Id -like 'uninstall-multi|*') -or ($Id -eq 'uninstall-rec') -or ($Id -like 'mem-auto-on|*')
 }
 function Test-PremiumAction([string]$Id) {
     if (Test-PremiumFresh) { return $false }
@@ -3076,12 +3078,14 @@ $Pages = @(
     @{ Id = 'Input';          Type = 'tweaks';      Glyph = 0xE962; Title = 'Mouse and keyboard';        Tab = 'Performance';  Pill = 'Mouse & keys';    Premium = $true; Desc = 'Raw mouse movement and no accidental pop-ups or sleeping devices.' }
     @{ Id = 'Audio';          Type = 'tweaks';      Glyph = 0xE767; Title = 'Sound';                     Tab = 'Performance';  Pill = 'Sound';           Desc = 'Less delay and no crackle: Windows sound processing, call ducking and sound devices that sleep. Plus a quick check of your output device.' }
     @{ Id = 'Responsiveness'; Type = 'tweaks';      Glyph = 0xEC4A; Title = 'Responsiveness';            Tab = 'Performance';  Pill = 'Snappiness';      Premium = $true; Desc = 'Make Windows feel snappier and keep background apps out of the way.' }
+    @{ Id = 'Memory';         Type = 'memory';      Glyph = 0xE9F5; Title = 'Memory (RAM)';              Tab = 'Performance';  Pill = 'Memory';          Desc = 'Clean the standby list now, or let a tiny background service do it only when free memory runs low (Premium). Helps against stutter on PCs with 8-16 GB; it is not an FPS booster.' }
     @{ Id = 'Fortnite';       Type = 'fortnite';    Glyph = 0xE7FC; Title = 'Game profiles';             Tab = 'Games';        Pill = 'Game Profiles';   Premium = $true; Desc = 'One-click best-performance profiles for the supported games installed on this PC (Fortnite, ROB RUN), a Play button, and every Fortnite setting.' }
     @{ Id = 'Profiles';       Type = 'profiles';    Glyph = 0xE7FC; Title = 'Game settings';             Tab = 'Games';        Pill = 'Game settings';   Premium = $true; Desc = 'Curated competitive settings for popular games - Valorant, CS2, Apex, Overwatch 2, Warzone and more - that you apply in each game''s own menu.' }
     @{ Id = 'GameGpu';        Type = 'gamegpu';     Glyph = 0xE7F4; Title = 'GPU per game';              Tab = 'Games';        Pill = 'GPU per game';    Premium = $true; Desc = 'On a laptop with two graphics chips, force each game onto the fast dedicated card instead of the slow built-in one.' }
     @{ Id = 'GameSession';    Type = 'session';     Glyph = 0xE769; Title = 'Game session';              Tab = 'Games';        Pill = 'Session';         Premium = $true; Desc = 'Freeze the background apps you choose while you play, then bring them back exactly as they were when you stop.' }
     @{ Id = 'Discord';        Type = 'discord';     Glyph = 0xE8BD; Title = 'Discord';                   Tab = 'Games';        Pill = 'Discord';         Premium = $true; Desc = 'Make Discord lighter while you play: less GPU and CPU use, no leftover junk.' }
     @{ Id = 'Network';        Type = 'tweaks';      Glyph = 0xE839; Title = 'Network tweaks';            Tab = 'Network';      Pill = 'Tweaks';          Premium = $true; Desc = 'Lower and steadier ping: network card, packet size and traffic priority.' }
+    @{ Id = 'Dns';            Type = 'dns';         Glyph = 0xE774; Title = 'DNS';                       Tab = 'Network';      Pill = 'DNS';             Desc = 'Pick the DNS your PC uses - Cloudflare, Google, Quad9, AdGuard, OpenDNS or automatic - test which answers fastest, and put your old one back any time.' }
     @{ Id = 'Connection';     Type = 'nettest';     Glyph = 0xEC05; Title = 'Connection test';           Tab = 'Network';      Pill = 'Connection test'; Desc = 'Ping, jitter and packet loss to your router, the internet and game-server data centers, plus a check for lag spikes when your line is busy.' }
     @{ Id = 'System';         Type = 'tweaks';      Glyph = 0xE950; Title = 'System';                    Tab = 'Windows';      Pill = 'System';          Premium = $true; Desc = 'Deeper Windows settings: updates, memory, file system and Defender.' }
     @{ Id = 'Services';       Type = 'tweaks';      Glyph = 0xE9F5; Title = 'Services';                  Tab = 'Windows';      Pill = 'Services';        Premium = $true; Desc = 'Windows services a gaming PC doesn''t need. On = Disabled. Most only start when needed, so this mainly stops them waking up in the background.' }
@@ -4082,6 +4086,7 @@ $script:Rec      = @{}      # tweak id -> recommended for this PC
 $script:Details  = @{}      # tweak id -> what it changes
 $script:Install  = @{}      # install item id -> installed bool
 $script:NetTest  = $null    # last connection test result
+$script:PackData = @{}       # results free-pack pages get back from the background job (Memory, DNS)
 $script:Apps     = $null    # installed apps for the Remove apps (uninstaller) page
 $script:DebloatFilter = ''  # the current search text on that page
 $script:Nvidia   = $null    # what the NVIDIA page shows above its switches
@@ -6330,6 +6335,12 @@ function Update-TabBadges {
     }
 }
 
+# Pages whose code comes with the free pack (4.4.2: Memory, DNS). An older pack shows a note instead.
+function Add-PackPageContent([string]$Fn) {
+    if (Get-Command $Fn -ErrorAction SilentlyContinue) { [void]$ContentPanel.Children.Add((& $Fn)) }
+    else { [void]$ContentPanel.Children.Add((New-CheckCard 'info' 'This page is still loading' 'Close RGF21 and open it again to load it.')) }
+}
+
 function Show-Page([string]$Id) {
     Set-MonitorActive $false   # pause the live monitor; the Overview re-arms it
     # Premium gate: locked pages show the unlock screen instead of their content.
@@ -6370,6 +6381,8 @@ function Show-Page([string]$Id) {
         'amd'      { if (Add-GpuSwitcher 'AMD') { Add-AmdContent } }
         'fortnite' { if (Get-Command Add-GameProfilesContent -ErrorAction SilentlyContinue) { Add-GameProfilesContent } else { Add-FortniteContent } }
         'nettest'{ [void]$ContentPanel.Children.Add((New-NetTestContent)) }
+        'memory'   { Add-PackPageContent 'New-MemoryContent' }
+        'dns'      { Add-PackPageContent 'New-DnsContent' }
         'tools'    { [void]$ContentPanel.Children.Add((New-ToolsContent)) }
         'gamegpu'  { [void]$ContentPanel.Children.Add((New-GameGpuContent)) }
         'session'  { [void]$ContentPanel.Children.Add((New-GameSessionContent)) }
@@ -7157,6 +7170,7 @@ function Start-Work([string]$Mode, [hashtable]$Changes = @{}, [bool]$RestorePoin
     $sync.Details = [hashtable]::Synchronized(@{})
     $sync.Install = [hashtable]::Synchronized(@{})
     $sync.NetTest = $null
+    $sync.PackData = [hashtable]::Synchronized(@{})
     $sync.Nvidia  = $null
     $sync.Amd     = $null
     $sync.Fortnite = $null
@@ -7218,6 +7232,7 @@ function Complete-Work {
         Update-Counts
     }
     if ($sync.NetTest) { $script:NetTest = $sync.NetTest }
+    if ($sync.PackData) { foreach ($k in @($sync.PackData.Keys)) { $script:PackData[$k] = $sync.PackData[$k] } }
     if ($sync.Apps) { $script:Apps = $sync.Apps }
     if ($sync.GameGpuReady) { $script:GameGpu = @($sync.GameGpu); $script:Hybrid = [bool]$sync.Hybrid }
     if ($sync.Nvidia) { $script:Nvidia = $sync.Nvidia }
