@@ -1227,12 +1227,14 @@ function Invoke-Action([string]$Id) {
     }
     # Premium actions come with the server pack (memory only).
     if (Get-Command Invoke-PremiumAction -ErrorAction SilentlyContinue) { if (Invoke-PremiumAction $Id) { return } }
-    if ($Id -like 'uninstall*' -or @('clean-temp', 'flush-dns', 'restart-explorer', 'discord-clean', 'nv-shader-cache', 'nv-leftovers', 'fn-competitive') -contains $Id -or $Id -like 'gp-apply:*' -or $Id -like 'mem-auto-on|*') {
+    if ($Id -like 'uninstall*' -or $Id -like 'gpuclean-full|*' -or $Id -like 'gpuclean-remove|*' -or @('clean-temp', 'flush-dns', 'restart-explorer', 'discord-clean', 'nv-shader-cache', 'nv-leftovers', 'fn-competitive') -contains $Id -or $Id -like 'gp-apply:*' -or $Id -like 'mem-auto-on|*') {
         Write-Log 'Skipped: that is a Premium feature and Premium isn''t loaded.'
         return
     }
     # Free actions come with the free pack (4.4.2: RAM cleaner, DNS picker).
     if (Get-Command Invoke-FreeAction -ErrorAction SilentlyContinue) { if (Invoke-FreeAction $Id) { return } }
+    # Clean driver install (4.4.2): the free pack's part; the Premium pack handles gpuclean-full/remove above.
+    if ($Id -like 'gpuclean-*' -and (Get-Command Invoke-GpuCleanAction -ErrorAction SilentlyContinue)) { if (Invoke-GpuCleanAction $Id) { return } }
     if ($Id -like 'gp-restore:*') { Restore-GameWinTweaks $Id.Substring(11); $sync.After['recheck'] = $true; return }
     switch ($Id) {
         'premium-locked'   { Write-Log 'Skipped: that is a Premium feature and Premium isn''t active.' }
@@ -2061,7 +2063,7 @@ function Restart-CaliTweaks {
 # lapsed subscriber can always roll back what Premium changed.
 $PremiumActions = 'clean-temp', 'flush-dns', 'restart-explorer', 'discord-clean', 'nv-shader-cache', 'nv-leftovers', 'fn-competitive'
 function Test-IsPremiumActionId([string]$Id) {
-    ($PremiumActions -contains $Id) -or ($Id -like 'gp-apply:*') -or ($Id -like 'uninstall|*') -or ($Id -like 'uninstall-multi|*') -or ($Id -eq 'uninstall-rec') -or ($Id -like 'mem-auto-on|*')
+    ($PremiumActions -contains $Id) -or ($Id -like 'gp-apply:*') -or ($Id -like 'gpuclean-full|*') -or ($Id -like 'gpuclean-remove|*') -or ($Id -like 'uninstall|*') -or ($Id -like 'uninstall-multi|*') -or ($Id -eq 'uninstall-rec') -or ($Id -like 'mem-auto-on|*')
 }
 function Test-PremiumAction([string]$Id) {
     if (Test-PremiumFresh) { return $false }
@@ -3094,7 +3096,8 @@ $Pages = @(
     @{ Id = 'Startup';        Type = 'tweaks';      Glyph = 0xE7B5; Title = 'Startup apps';              Tab = 'Windows';      Pill = 'Startup';         Premium = $true; Desc = 'Choose which apps start with Windows. On = starts with Windows. The same switches as Task Manager > Startup apps.' }
     @{ Id = 'Install';        Type = 'install';     Glyph = 0xE896; Title = 'Install apps';              Tab = 'Apps';         Pill = 'Install';         Desc = 'Install the runtimes games need (Visual C++, DirectX, .NET) plus launchers and tools, straight from winget.' }
     @{ Id = 'Debloat';        Type = 'debloat';     Glyph = 0xE74D; Title = 'Remove apps';               Tab = 'Apps';         Pill = 'Remove apps';     Premium = $true; Desc = 'A built-in uninstaller: search every app on this PC and remove it, and clear out the preinstalled Windows bloat in one click.' }
-    @{ Id = 'Drivers';        Type = 'drivers';     Glyph = 0xE950; Title = 'Drivers';                   Tab = 'Apps';         Pill = 'Drivers';         Desc = 'See your graphics, network and device drivers, how old they are, and open the official place to update them. This status page doesn''t download drivers; an optional automatic NVIDIA install lives on the Install page.' }
+    @{ Id = 'Drivers';        Type = 'drivers';     Glyph = 0xE950; Title = 'Drivers';                   Tab = 'Apps';         Pill = 'Drivers';         Desc = 'See your graphics, network and device drivers, how old they are, and open the official place to update them. To remove an old graphics driver and put a clean new one on, use Clean driver install.' }
+    @{ Id = 'GpuClean';       Type = 'gpuclean';    Glyph = 0xE895; Title = 'Clean driver install';      Tab = 'Apps';         Pill = 'Clean driver';    Desc = 'Remove your old graphics driver and install a clean new one without the extras (no GeForce Experience, NVIDIA App or telemetry). Everything is checked first, a restore point is made, and a restart finishes it.' }
     @{ Id = 'Restore';        Type = 'restore';     Glyph = 0xE81C; Title = 'Restore points';            Tab = 'More';         Pill = 'Restore';         Premium = $true; Desc = 'Put Windows back the way it was at an earlier point. Restoring undoes settings, drivers and programs changed since then and restarts your PC; your own files are not touched.' }
     @{ Id = 'Tools';          Type = 'tools';       Glyph = 0xE90F; Title = 'Tools';                     Tab = 'More';         Pill = 'Tools';           Premium = $true; Desc = 'One-click maintenance, restore points and profiles.' }
     @{ Id = 'Settings';       Type = 'settings';    Glyph = 0xE713; Title = 'Settings';                  Tab = 'More';         Pill = 'Settings';        Desc = 'App settings: automatic bug reports and privacy.' }
@@ -5235,6 +5238,7 @@ function New-DriversContent {
         [void]$panel.Children.Add((New-DriverCard $g.Name $detail $status $pill 'Get latest' { param($s, $e) Open-DriverLink $s.Tag } (Get-GpuUpdateUrl $g.Name)))
     }
     if (-not $gpus) { [void]$panel.Children.Add((New-CheckCard 'info' 'No graphics card found' 'RGF21 could not read a graphics adapter here.')) }
+    else { [void]$panel.Children.Add((New-ActionCard 0xE895 'Clean driver install' 'Remove the old graphics driver and install a clean, debloated new one (DDU + only the display driver).' 'Open' { Show-Page 'GpuClean' })) }
 
     # Network driver (brief - the generic Windows one adds latency).
     try {
@@ -5271,6 +5275,192 @@ function New-DriversContent {
     if ($IsLaptop) {
         [void]$panel.Children.Add((New-ActionCard 0xE88E 'Laptop chipset and firmware' 'Chipset, Wi-Fi and firmware updates for a laptop come from your laptop maker''s own app or support page (Armoury Crate, Lenovo Vantage, MSI Center, etc.), not from NVIDIA or AMD.' '' $null))
     }
+    $panel
+}
+
+# --- Clean driver install (4.4.2) ------------------------------------------------------------------
+# Remove the old graphics driver and put a clean, debloated new one on. The work is in the packs:
+# the free pack reads the card, installs NVIDIA's newest driver with only the display driver and
+# opens DDU / NVCleanstall; the Premium pack does the one-click remove (DDU, silent) + reinstall.
+# Everything is downloaded and signature-checked before the PC is touched, a restore point comes
+# first, and Windows Update is paused from adding its own driver only while the driver is swapped.
+$script:GpuClean = $null          # what the last check found (from the free pack's Get-GpuCleanInfo)
+$script:GcScanQueued = $false
+$script:GcLastId = ''
+$script:GcPendingId = ''
+$script:GcOpt = @{ physx = $true; hda = $false; app = $false }
+$script:GcInstaller = @{ AMD = ''; Intel = '' }
+
+# The page asks for a check once; it starts after the current job (if any) is over.
+function Request-GcScan {
+    if ($script:GcScanQueued) { return }
+    $script:GcScanQueued = $true
+    $t = New-Object Windows.Threading.DispatcherTimer
+    $t.Interval = [TimeSpan]::FromMilliseconds(400)
+    $t.Add_Tick({
+        param($s, $e)
+        if ($script:Job) { return }   # try again on the next tick
+        $s.Stop(); $script:GcScanQueued = $false
+        if (-not $script:GpuClean -and $script:Page -eq 'GpuClean' -and -not $script:SearchActive) { Start-Work 'action' @{} $false 'gpuclean-scan' }
+    })
+    $t.Start()
+}
+
+function Get-GcActionId([string]$Kind, [string]$Vendor) {
+    $o = $script:GcOpt
+    $opt = 'physx={0},hda={1},app={2},rp=1' -f [int][bool]$o.physx, [int][bool]$o.hda, [int][bool]$o.app
+    $path = ''
+    if ($script:GcInstaller.ContainsKey($Vendor) -and $script:GcInstaller[$Vendor]) { $path = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script:GcInstaller[$Vendor])) }
+    "$Kind|$Vendor|$opt|$path"
+}
+
+function Start-GcAction([string]$Id, [string]$Title, [string]$Text, [string]$Ok) {
+    $script:GcPendingId = $Id
+    Show-Dialog $Title $Text $Ok 'Cancel' { $script:GcLastId = $script:GcPendingId; Write-UiLog "$($DialogTitle.Text)..."; Start-Work 'action' @{} $false $script:GcPendingId }
+}
+
+function New-GcToggle([string]$Key, [string]$Title, [string]$Desc) {
+    $card = New-Card; $card.Padding = Th 16 12 16 12; $card.Margin = Th 0 0 0 6
+    $g = New-Columns 'Star', 'Auto'
+    $sp = New-Object Windows.Controls.StackPanel; $sp.VerticalAlignment = 'Center'
+    [void]$sp.Children.Add((New-Text $Title 13.5 '#F4F4F5' -Bold))
+    $d = New-Text $Desc 12.5 '#93939C' -Wrap; $d.Margin = Th 0 2 0 0
+    [void]$sp.Children.Add($d)
+    [void]$g.Children.Add($sp)
+    $cb = New-Object Windows.Controls.CheckBox
+    $cb.Style = $window.FindResource('Toggle'); $cb.IsChecked = [bool]$script:GcOpt[$Key]
+    $cb.VerticalAlignment = 'Center'; $cb.Margin = Th 16 0 0 0; $cb.Tag = $Key
+    $cb.Add_Click({ param($s, $e) $script:GcOpt[[string]$s.Tag] = [bool]$s.IsChecked })
+    [Windows.Controls.Grid]::SetColumn($cb, 1)
+    [void]$g.Children.Add($cb)
+    $card.Child = $g
+    $card
+}
+
+# A Premium action card: the real button with Premium, an Unlock button without.
+function New-GcPremiumCard([int]$Glyph, [string]$Title, [string]$Desc, [string]$Button, [scriptblock]$OnClick, [bool]$Enabled = $true, $Tag = $null) {
+    if (-not $script:IsPremium) { return (New-ActionCard $Glyph "$Title (Premium)" $Desc 'Unlock' { Show-Unlock }) }
+    $c = New-ActionCard $Glyph $Title $Desc $Button $OnClick $Tag
+    if (-not $Enabled) { foreach ($ch in $c.Child.Children) { if ($ch -is [Windows.Controls.Button]) { $ch.IsEnabled = $false } } }
+    $c
+}
+
+function Select-GcInstaller([string]$Vendor) {
+    $dlg = New-Object Microsoft.Win32.OpenFileDialog
+    $dlg.Title = "Pick the $Vendor driver installer you downloaded"
+    $dlg.Filter = 'Installer (*.exe)|*.exe'
+    $dl = Join-Path $env:USERPROFILE 'Downloads'; if (Test-Path -LiteralPath $dl) { $dlg.InitialDirectory = $dl }
+    if (-not $dlg.ShowDialog($window)) { return }
+    $org = $(if ($Vendor -eq 'AMD') { 'Advanced Micro Devices' } else { 'Intel Corporation' })
+    $why = $null
+    try {
+        $sig = Get-AuthenticodeSignature -LiteralPath $dlg.FileName -ErrorAction Stop
+        if ($sig.Status -ne 'Valid') { $why = "its signature is $($sig.Status)" }
+        elseif ([string]$sig.SignerCertificate.Subject -notmatch ('O="?' + [regex]::Escape($org))) { $why = "it is not signed by $org" }
+    } catch { $why = 'its signature could not be read' }
+    if ($why) { Show-Dialog 'Not an official installer' "RGF21 won't use that file: $why. Download the driver again from the official $Vendor site."; return }
+    $script:GcInstaller[$Vendor] = $dlg.FileName
+    Write-UiLog "$Vendor installer picked: $([IO.Path]::GetFileName($dlg.FileName)) (signed by $org)."
+    Show-Page 'GpuClean'
+}
+
+function New-GpuCleanContent {
+    $panel = New-Object Windows.Controls.StackPanel
+    if (-not (Get-Command Get-GpuCleanInfo -ErrorAction SilentlyContinue)) {
+        [void]$panel.Children.Add((New-CheckCard 'info' 'Not ready yet' 'This page needs the newest RGF21 tools from our server. Restart RGF21 to get them.'))
+        return $panel
+    }
+    $info = $script:GpuClean
+    if (-not $info) {
+        [void]$panel.Children.Add((New-CheckCard 'info' 'Checking your graphics card...' 'Reading your card and driver, and asking NVIDIA for its newest driver. This takes a few seconds.'))
+        Request-GcScan
+        return $panel
+    }
+    if ($info.Error) {
+        [void]$panel.Children.Add((New-CheckCard 'warn' 'Couldn''t check your graphics card' ("RGF21 could not read your card or driver: $($info.Error)")))
+        [void]$panel.Children.Add((New-ActionCard 0xE72C 'Check again' 'Try the check again.' 'Check' { $script:GpuClean = $null; Show-Page 'GpuClean' }))
+        return $panel
+    }
+    [void]$panel.Children.Add((New-CheckCard 'info' 'A clean driver, without the extras' 'An old driver installed over and over leaves files, settings and background apps behind. Here RGF21 removes the old driver and installs a fresh one with only what games need. It downloads and checks everything first, makes a restore point, and your screen will go black or flicker for a moment. A restart finishes it.'))
+    if ($info.WuBlocked) {
+        $since = $(if ($info.WuSince) { " on $($info.WuSince)" } else { '' })
+        [void]$panel.Children.Add((New-BannerCard 'Windows driver updates are paused' "RGF21 paused them$since while your driver was swapped, so Windows can't slip its own driver in. Turn them back on once your new driver is installed." 'Turn back on' { Start-Work 'action' @{} $false 'gpuclean-wu' }))
+    }
+    if ($info.Vm) {
+        [void]$panel.Children.Add((New-CheckCard 'warn' 'This is a virtual machine' 'Graphics drivers in a virtual machine come from the VM software (VMware Tools, Hyper-V, VirtualBox Guest Additions). Nothing to do here.'))
+        return $panel
+    }
+    if ($info.OnBattery) { [void]$panel.Children.Add((New-CheckCard 'warn' 'Plug in your charger' 'A laptop must not run out of battery while its graphics driver is swapped. RGF21 will not start until it is plugged in.')) }
+    if ($info.Hybrid) { [void]$panel.Children.Add((New-CheckCard 'warn' 'Laptop with two graphics chips' 'Your laptop has a built-in graphics chip plus a graphics card. Only the card''s driver is swapped, the built-in one keeps your screen on. If your laptop has a MUX switch ("dGPU only", "Ultimate" or "Discrete" mode in Armoury Crate, Vantage, MSI Center...), switch it to Hybrid / Optimus / Standard first and restart.')) }
+
+    $byVendor = [ordered]@{}
+    foreach ($g in @($info.Gpus | Sort-Object { -[int][bool]$_.Discrete })) { if ($g.Vendor -and -not $byVendor.Contains($g.Vendor)) { $byVendor[$g.Vendor] = $g } }
+    if (-not $byVendor.Count) { [void]$panel.Children.Add((New-CheckCard 'info' 'No NVIDIA, AMD or Intel graphics found' 'RGF21 could not find a graphics card it knows. Get the driver from your PC maker.')) }
+
+    foreach ($v in $byVendor.Keys) {
+        $g = $byVendor[$v]
+        [void]$panel.Children.Add((New-SectionTitle "$v graphics"))
+        $detail = $(if ($g.Basic) { 'No driver right now: Windows uses its basic display driver.' } else { "Driver $($g.Version)" + $(if ($g.Date) { ", released $($g.Date)" } else { '' }) })
+        $status = 'info'; $pill = ''
+        if ($v -eq 'NVIDIA') {
+            if ($info.NvLatest) {
+                $detail += ". Newest from NVIDIA: $($info.NvLatest)."
+                if ($g.Basic) { $status = 'warn'; $pill = 'No driver' }
+                elseif ($g.Version -eq $info.NvLatest) { $status = 'ok'; $pill = 'Newest' }
+                else { $status = 'warn'; $pill = 'Update available' }
+            } elseif ($info.NvError) { $detail += ". Newest: couldn't check ($($info.NvError))" }
+        } elseif ($g.Basic) { $status = 'warn'; $pill = 'No driver' }
+        $shown = $(if ($g.Basic) { "$v graphics card" } else { $g.Name })
+        [void]$panel.Children.Add((New-DriverCard $shown $detail $status $pill '' $null))
+
+        if ($v -eq 'NVIDIA') {
+            $ver = $(if ($info.NvLatest) { $info.NvLatest } else { 'the newest driver' })
+            [void]$panel.Children.Add((New-GcToggle 'physx' 'Keep PhysX' 'Some older games (Borderlands 2, Mirror''s Edge, Batman Arkham) need it. Small and harmless.'))
+            [void]$panel.Children.Add((New-GcToggle 'hda' 'HDMI / DisplayPort sound' 'Only needed if sound plays through your monitor''s or TV''s speakers. Off = one less audio device.'))
+            [void]$panel.Children.Add((New-GcToggle 'app' 'Also remove the NVIDIA App / GeForce Experience' 'Used by Clean reinstall and Remove. Off keeps them (Instant Replay, game filters). The new driver never installs them either way.'))
+            [void]$panel.Children.Add((New-GcPremiumCard 0xE895 'Clean reinstall' "Best result, one click: removes the old driver completely with DDU, then installs NVIDIA $ver with only the display driver. Windows Update is paused while it swaps. About 5 to 10 minutes, then one restart." 'Clean reinstall' {
+                Start-GcAction (Get-GcActionId 'gpuclean-full' 'NVIDIA') 'Clean reinstall' 'RGF21 will download NVIDIA''s newest driver and DDU and check both, make a restore point, pause Windows Update''s drivers, remove the old driver with DDU and install the new one.
+
+Your screen will go black or flicker and the resolution can drop for a moment - that is normal. Close your games, don''t turn the PC off, and restart when it is done.' 'Start'
+            }))
+            [void]$panel.Children.Add((New-ActionCard 0xE896 'Install clean driver' "Installs NVIDIA $ver over the old one with NVIDIA's own clean install: only the display driver, no GeForce Experience, NVIDIA App or telemetry. The old driver's settings are reset." 'Install' {
+                Start-GcAction (Get-GcActionId 'gpuclean-install' 'NVIDIA') 'Install clean driver' 'RGF21 will download NVIDIA''s newest driver, check its signature, make a restore point and install only the display driver (clean install).
+
+Your screen will flicker or go black for a moment - that is normal. Close your games and restart when it is done.' 'Install'
+            }))
+            [void]$panel.Children.Add((New-GcPremiumCard 0xE74D 'Remove old driver only' 'Removes the NVIDIA driver with DDU and pauses Windows Update''s drivers, for installing a driver of your choice afterwards. You stay on a basic low-resolution display until then.' 'Remove' {
+                Start-GcAction (Get-GcActionId 'gpuclean-remove' 'NVIDIA') 'Remove the NVIDIA driver?' 'RGF21 will make a restore point, pause Windows Update''s drivers and remove the NVIDIA driver with DDU. Your screen goes to a basic low resolution until you install a driver (Install clean driver above, or your own).' 'Remove'
+            }))
+        } elseif ($v -eq 'AMD' -or ($v -eq 'Intel' -and $g.Discrete -and -not $info.Laptop)) {
+            $site = $(if ($v -eq 'AMD') { 'https://www.amd.com/en/support/download/drivers.html' } else { 'https://www.intel.com/content/www/us/en/download/785597/intel-arc-iris-xe-graphics-windows.html' })
+            $howTo = $(if ($v -eq 'AMD') { 'In AMD''s installer choose Additional options > Driver Only (or Minimal) for the lightest install.' } else { 'In Intel''s installer tick "Clean install" if it is offered.' })
+            [void]$panel.Children.Add((New-CheckCard 'info' "How it works for $v" "$v has no official silent install, so RGF21 removes the old driver and then opens $v's own installer for you. $howTo RGF21 can't read $v's newest version by itself - the official page always has it."))
+            [void]$panel.Children.Add((New-ActionCard 0xE774 "1. Get the $v driver" "Opens $v's official driver page. Download the newest driver for your card." 'Open' { param($s, $e) Open-DriverLink $s.Tag } $site))
+            $picked = $script:GcInstaller[$v]
+            $pd = $(if ($picked) { "Picked: $([IO.Path]::GetFileName($picked)) (official signature checked)." } else { 'Pick the file you just downloaded. RGF21 only uses it if it is officially signed by ' + $v + '.' })
+            [void]$panel.Children.Add((New-ActionCard 0xE8E5 '2. Pick the installer' $pd 'Pick file' { param($s, $e) Select-GcInstaller ([string]$s.Tag) } $v))
+            [void]$panel.Children.Add((New-GcPremiumCard 0xE895 '3. Clean reinstall' "Removes the old $v driver completely with DDU (Windows Update paused), then opens the installer you picked. When it has finished, turn Windows Update's drivers back on here." 'Clean reinstall' {
+                param($s, $e)
+                $vn = [string]$s.Tag
+                Start-GcAction (Get-GcActionId 'gpuclean-full' $vn) 'Clean reinstall' "RGF21 will download DDU and check it, make a restore point, pause Windows Update's drivers, remove the old $vn driver and open your $vn installer.`n`nYour screen will go black or low resolution for a moment - that is normal. Close your games and finish the installer." 'Start'
+            } ([bool]$picked) $v))
+            [void]$panel.Children.Add((New-GcPremiumCard 0xE74D 'Remove old driver only' "Removes the $v driver with DDU and pauses Windows Update's drivers, for installing a driver of your choice afterwards." 'Remove' {
+                param($s, $e)
+                $vn = [string]$s.Tag
+                Start-GcAction (Get-GcActionId 'gpuclean-remove' $vn) "Remove the $vn driver?" "RGF21 will make a restore point, pause Windows Update's drivers and remove the $vn driver with DDU. Your screen goes to a basic low resolution until you install a driver." 'Remove'
+            } $true $v))
+        } else {
+            [void]$panel.Children.Add((New-ActionCard 0xE774 'Intel graphics built into the processor' 'Laptop and built-in Intel graphics get the right driver from your PC maker or Intel''s Driver & Support Assistant; RGF21 doesn''t swap them, so your screen always keeps a working driver.' 'Open Intel' { Open-DriverLink 'https://www.intel.com/content/www/us/en/support/detect.html' }))
+        }
+    }
+
+    [void]$panel.Children.Add((New-SectionTitle 'Do it yourself'))
+    [void]$panel.Children.Add((New-ActionCard 0xE90F 'Display Driver Uninstaller (DDU)' 'The tool the pros use to remove a graphics driver completely. RGF21 downloads the newest one from wagnardsoft.com, checks its signature and opens it. Pick GPU and your brand, then Clean and restart.' 'Open DDU' { Start-Work 'action' @{} $false 'gpuclean-ddu' }))
+    if ($byVendor.Contains('NVIDIA')) {
+        [void]$panel.Children.Add((New-ActionCard 0xE90F 'NVCleanstall (TechPowerUp)' 'Pick exactly which NVIDIA driver parts to install, by hand. RGF21 installs it with winget and opens it. Install clean driver above does the same debloat automatically.' 'Open' { Start-Work 'action' @{} $false 'gpuclean-nvcs' }))
+    }
+    [void]$panel.Children.Add((New-CheckCard 'info' 'Why not Safe Mode?' 'DDU is most thorough in Safe Mode, but Safe Mode only accepts your Windows password, not a PIN, fingerprint or face, so people who only use a PIN can get stuck. RGF21 runs DDU in normal Windows, which works well for a driver swap. If you want Safe Mode anyway, use Open DDU.'))
+    [void]$panel.Children.Add((New-ActionCard 0xE72C 'Check again' "Last checked at $($info.Time)." 'Check' { $script:GpuClean = $null; Show-Page 'GpuClean' }))
     $panel
 }
 
@@ -6389,6 +6579,7 @@ function Show-Page([string]$Id) {
         'profiles' { [void]$ContentPanel.Children.Add((New-ProfilesContent)) }
         'laptoppower' { [void]$ContentPanel.Children.Add((New-LaptopPowerContent)) }
         'drivers'  { [void]$ContentPanel.Children.Add((New-DriversContent)) }
+        'gpuclean' { [void]$ContentPanel.Children.Add((New-GpuCleanContent)) }
         'activate' { [void]$ContentPanel.Children.Add((New-ActivateContent)) }
         'settings' { [void]$ContentPanel.Children.Add((New-SettingsContent)) }
         'presets'  { [void]$ContentPanel.Children.Add((New-PresetsContent)) }
@@ -7176,6 +7367,7 @@ function Start-Work([string]$Mode, [hashtable]$Changes = @{}, [bool]$RestorePoin
     $sync.Fortnite = $null
     $sync.FnValues = $null
     $sync.Apps    = $null
+    $sync.GpuClean = $null; $sync.GcResult = $null   # Clean driver install page (4.4.2)
     $sync.After   = [hashtable]::Synchronized(@{})
     $sync.Failed  = [System.Collections.ArrayList]::Synchronized((New-Object System.Collections.ArrayList))
     $sync.Report  = $null
@@ -7234,6 +7426,9 @@ function Complete-Work {
     if ($sync.NetTest) { $script:NetTest = $sync.NetTest }
     if ($sync.PackData) { foreach ($k in @($sync.PackData.Keys)) { $script:PackData[$k] = $sync.PackData[$k] } }
     if ($sync.Apps) { $script:Apps = $sync.Apps }
+    if ($sync.GpuClean) { $script:GpuClean = $sync.GpuClean }
+    elseif ($jobAction -match '^gpuclean-(install|full|remove)') { $script:GpuClean = $null }   # read the card again after a change
+    elseif ($jobAction -eq 'gpuclean-scan') { $script:GpuClean = @{ Error = [string]$script:LastJobMessage; Gpus = @(); Time = (Get-Date).ToString('HH:mm') } }   # a failed check: no endless re-check
     if ($sync.GameGpuReady) { $script:GameGpu = @($sync.GameGpu); $script:Hybrid = [bool]$sync.Hybrid }
     if ($sync.Nvidia) { $script:Nvidia = $sync.Nvidia }
     if ($sync.Amd) { $script:Amd = $sync.Amd }
@@ -7265,7 +7460,17 @@ function Complete-Work {
         $kind = 'ok'
         if ($script:LastJobMessage -match 'FAILED|Error|Could not|couldn') { $kind = 'warn' }
         if ($kind -eq 'warn' -and $script:LastJobMessage -match 'FAILED|Error') { Send-BugReport 'Action' $jobAction $script:LastJobMessage }
-        Show-Toast $script:LastJobMessage $kind
+        if ($jobAction -ne 'gpuclean-scan') { Show-Toast $script:LastJobMessage $kind }
+        if ($jobAction -like 'gpuclean-*') {
+            if ($sync.Halted) {
+                Show-Dialog 'Couldn''t make a restore point' 'Windows could not create a restore point, so nothing was changed. You can go on without one, but then System Restore can''t take you back if something goes wrong.' 'Go on without one' 'Cancel' {
+                    Start-Work 'action' @{} $false ($script:GcLastId -replace 'rp=1', 'rp=0')
+                }
+            } elseif ($sync.GcResult) {
+                Show-Dialog ([string]$sync.GcResult.Title) ([string]$sync.GcResult.Text)
+            }
+            if ($sync.After['restart']) { $RestartText.Text = 'Restart your PC to finish installing the graphics driver.'; $RestartBanner.Visibility = 'Visible' }
+        }
         if ($jobAction -eq 'premium-undo' -and $kind -eq 'ok') {
             Set-PremiumChangesMark 'undone'
             if ($script:Page -and -not $script:SearchActive -and -not $script:IsPremium) { Show-Page $script:Page }   # hides the Undo button
