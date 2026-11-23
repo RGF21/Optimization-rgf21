@@ -1,10 +1,13 @@
-// cali tweaks launcher (CaliTweaks.exe): checks https://rgf21.com/api/version, installs or updates the app in
-// %LOCALAPPDATA%\CaliTweaks\app after verifying its SHA-256 and RSA signature, updates itself the same way,
-// then starts the app exactly like its .cmd does. Offline or a failed check = start the copy already installed.
+// RGF21 launcher (RGF21.exe, still built as CaliTweaks.exe): checks https://rgf21.com/api/version, installs or
+// updates the app in %LOCALAPPDATA%\CaliTweaks\app after verifying its SHA-256 and RSA signature, updates itself
+// the same way, then starts the app exactly like its .cmd does. Offline or a failed check = start the copy already
+// installed. The splash shows an "Updating RGF21" screen (version X to Y, real download progress, stages, retry)
+// while a download is applied. A failed update never replaces the installed copy.
 using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Reflection;
@@ -12,11 +15,11 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("cali tweaks")]
-[assembly: AssemblyDescription("cali tweaks launcher and updater")]
-[assembly: AssemblyCompany("cali tweaks")]
-[assembly: AssemblyProduct("cali tweaks")]
-[assembly: AssemblyCopyright("Copyright (c) 2026 cali tweaks")]
+[assembly: AssemblyTitle("RGF21")]
+[assembly: AssemblyDescription("RGF21 launcher and updater")]
+[assembly: AssemblyCompany("RGF21")]
+[assembly: AssemblyProduct("RGF21")]
+[assembly: AssemblyCopyright("Copyright (c) 2026 RGF21")]
 [assembly: AssemblyVersion(CaliTweaks.Launcher.Program.LauncherVersion + ".0")]
 [assembly: AssemblyFileVersion(CaliTweaks.Launcher.Program.LauncherVersion + ".0")]
 [assembly: AssemblyInformationalVersion(CaliTweaks.Launcher.Program.LauncherVersion)]
@@ -27,9 +30,9 @@ namespace CaliTweaks.Launcher
     public static class Program
     {
 #if TESTV2
-        public const string LauncherVersion = "1.0.1";   // test build only
+        public const string LauncherVersion = "1.1.1";   // test build only
 #else
-        public const string LauncherVersion = "1.0.0";
+        public const string LauncherVersion = "1.1.0";
 #endif
 #if TESTURL
         static readonly string VersionUrl = Environment.GetEnvironmentVariable("CALI_TEST_VERSION_URL");   // test build only
@@ -74,9 +77,23 @@ namespace CaliTweaks.Launcher
                 {
                     var t = new Thread(() =>
                     {
-                        try { exit = Run(offline, justUpdated); }
-                        catch (Exception ex) { Log("fatal: " + ex); exit = Fail("Something went wrong while starting cali tweaks.", ex.Message); }
-                        finally { try { splash.BeginInvoke((Action)splash.Close); } catch { } }
+                        try
+                        {
+                            while (true)
+                            {
+                                try { exit = Run(offline, justUpdated); break; }
+                                catch (Exception ex)
+                                {
+                                    Log("fatal: " + ex);
+                                    bool has = File.Exists(AppCmd);
+                                    var choice = PromptFail("RGF21 couldn't start", ex.Message, has ? UpdateCore.EffectiveLocalVersion(AppDir) : null);
+                                    if (choice == PromptResult.Retry) continue;
+                                    exit = has ? LaunchApp() : 1;
+                                    break;
+                                }
+                            }
+                        }
+                        finally { try { splash.BeginInvoke((Action)splash.ForceClose); } catch { } }
                     });
                     t.IsBackground = true;
                     t.Start();
@@ -94,54 +111,92 @@ namespace CaliTweaks.Launcher
 
             string local = UpdateCore.EffectiveLocalVersion(AppDir);
             ReleaseInfo rel = null;
-            if (!offline)
-            {
-                Status("Checking for updates...", -1);
-                try { rel = UpdateCore.ParseRelease(UpdateCore.HttpGetString(VersionUrl, CheckTimeoutMs)); Log("server version " + rel.Version + " launcher " + rel.LauncherVersion); }
-                catch (Exception ex) { Log("version check failed: " + ex.Message); }
-            }
 
-            // 1) Launcher self-update (only from a verified file, never twice in a row).
-            if (rel != null && !justUpdated && UpdateCore.IsNewer(rel.LauncherVersion, LauncherVersion) && UpdateCore.IsAllowedUrl(rel.LauncherUrl))
+            while (true)
             {
-                try { if (SelfUpdate(rel)) return 0; }
-                catch (Exception ex) { Log("self-update failed: " + ex.Message); }
-            }
-
-            // 2) App install / update.
-            string problem = null;
-            if (rel != null && UpdateCore.IsNewer(rel.Version, local))
-            {
-                if (!UpdateCore.IsAllowedUrl(rel.Url)) problem = "the update address is not secure";
-                else
+                if (!offline && rel == null)
                 {
-                    try
-                    {
-                        Status(local == null ? "Downloading cali tweaks " + rel.Version + "..." : "Updating to " + rel.Version + "...", 0);
-                        var data = UpdateCore.HttpGetBytes(rel.Url, DownloadTimeoutMs, MaxDownload, (got, total) => Status(null, total > 0 ? (int)(got * 100 / total) : -1));
-                        Status("Verifying...", -1);
-                        problem = UpdateCore.Verify(data, Keys.UpdatePublicKey, "app", rel.Version, rel.Sha256, rel.Signature);
-                        if (problem == null)
-                        {
-                            UpdateCore.InstallApp(AppDir, data, rel.Version);
-                            Log("installed app " + rel.Version);
-                            local = rel.Version;
-                        }
-                        else Log("REJECTED app download: " + problem);
-                    }
-                    catch (Exception ex) { problem = ex.Message; Log("app download failed: " + ex.Message); }
+                    Status("Checking for updates...", -1);
+                    try { rel = UpdateCore.ParseRelease(UpdateCore.HttpGetString(VersionUrl, CheckTimeoutMs)); Log("server version " + rel.Version + " launcher " + rel.LauncherVersion); }
+                    catch (Exception ex) { Log("version check failed: " + ex.Message); }
                 }
-            }
 
-            if (!File.Exists(AppCmd))
-            {
-                if (rel == null) return Fail("cali tweaks needs an internet connection the first time it starts, to download the app.", "Could not get the app from " + SiteUrl + ". Check your internet connection and try again.");
-                return Fail("cali tweaks could not be installed.", problem == null ? "The download did not complete." : (problem == "hash mismatch" || problem == "bad signature" ? "The download did not pass the security check (" + problem + "). Nothing was installed." : problem));
+                // 1) Launcher self-update (only from a verified file, never twice in a row).
+                if (rel != null && !justUpdated && UpdateCore.IsNewer(rel.LauncherVersion, LauncherVersion) && UpdateCore.IsAllowedUrl(rel.LauncherUrl))
+                {
+                    try { if (SelfUpdate(rel)) return 0; }
+                    catch (Exception ex) { Log("self-update failed: " + ex.Message); }
+                }
+
+                // 2) App install / update.
+                string problem = null;
+                if (rel != null && UpdateCore.IsNewer(rel.Version, local))
+                {
+                    if (!UpdateCore.IsAllowedUrl(rel.Url)) problem = "the update address is not secure";
+                    else
+                    {
+                        try
+                        {
+                            SetUpdate(local, rel.Version, "app");
+                            Status("Downloading", 0, 0, -1);
+                            var data = UpdateCore.HttpGetBytes(rel.Url, DownloadTimeoutMs, MaxDownload, (got, total) => Status(null, total > 0 ? (int)(got * 100 / total) : -1, got, total));
+                            Status("Verifying", -1);
+                            problem = UpdateCore.Verify(data, Keys.UpdatePublicKey, "app", rel.Version, rel.Sha256, rel.Signature);
+                            if (problem == null)
+                            {
+                                Status("Installing", 100);
+                                UpdateCore.InstallApp(AppDir, data, rel.Version);
+                                Log("installed app " + rel.Version);
+                                local = rel.Version;
+                            }
+                            else Log("REJECTED app download: " + problem);
+                        }
+                        catch (Exception ex) { problem = ex.Message; Log("app download failed: " + ex.Message); }
+                    }
+                }
+
+                if (problem != null)
+                {
+                    bool has = File.Exists(AppCmd);
+                    var choice = PromptFail(has ? "Update couldn't finish" : "RGF21 could not be installed", FriendlyProblem(problem, has), has ? local : null);
+                    if (choice == PromptResult.Retry) { rel = null; ResetUi(); continue; }
+                    if (!has) return 1;
+                }
+                else if (!File.Exists(AppCmd))
+                {
+                    string title = rel == null ? "Can't download RGF21" : "RGF21 could not be installed";
+                    string detail = rel == null
+                        ? "RGF21 needs an internet connection the first time it starts. Could not get the app from " + SiteUrl + ". Check your internet connection and try again."
+                        : "The download did not complete. Check your internet connection and try again.";
+                    var choice = PromptFail(title, detail, null);
+                    if (choice == PromptResult.Retry) { rel = null; ResetUi(); continue; }
+                    return 1;
+                }
+
+                break;
             }
 
             ShortcutOnFirstRun();
-            Status("Starting cali tweaks...", 100);
+            SetIdle("Starting RGF21...");
+            Status("Starting RGF21...", 100);
             return LaunchApp();
+        }
+
+        static string FriendlyProblem(string problem, bool hasCurrent)
+        {
+            string msg;
+            if (problem == "hash mismatch" || problem == "bad signature")
+                msg = "The download did not pass the security check (" + problem + ").";
+            else if (problem == "the update address is not secure")
+                msg = "The update address is not secure, so nothing was downloaded.";
+            else if (string.IsNullOrEmpty(problem) || problem == "empty download")
+                msg = "The download did not complete. Check your internet connection and try again.";
+            else
+                msg = problem + " Check your internet connection and try again.";
+            if (hasCurrent) msg += " Your current version is still installed and will work as before.";
+            else msg += " Nothing was installed.";
+            msg += " If this keeps happening, download RGF21 again from " + SiteUrl + " or ask in our Discord.";
+            return msg;
         }
 
         static int LaunchApp()
@@ -164,10 +219,13 @@ namespace CaliTweaks.Launcher
         static bool SelfUpdate(ReleaseInfo rel)
         {
             var exe = Application.ExecutablePath;
-            Status("Updating the launcher...", 0);
-            var data = UpdateCore.HttpGetBytes(rel.LauncherUrl, DownloadTimeoutMs, MaxDownload, (got, total) => Status(null, total > 0 ? (int)(got * 100 / total) : -1));
+            SetUpdate(LauncherVersion, rel.LauncherVersion, "launcher");
+            Status("Downloading", 0, 0, -1);
+            var data = UpdateCore.HttpGetBytes(rel.LauncherUrl, DownloadTimeoutMs, MaxDownload, (got, total) => Status(null, total > 0 ? (int)(got * 100 / total) : -1, got, total));
+            Status("Verifying", -1);
             var problem = UpdateCore.Verify(data, Keys.UpdatePublicKey, "launcher", rel.LauncherVersion, rel.LauncherSha256, rel.LauncherSignature);
             if (problem != null) { Log("REJECTED launcher download: " + problem); return false; }
+            Status("Installing", 100);
             var fresh = exe + ".new";
             var old = exe + ".old";
             File.WriteAllBytes(fresh, data);
@@ -176,6 +234,7 @@ namespace CaliTweaks.Launcher
             try { File.Move(fresh, exe); }
             catch { File.Move(old, exe); throw; }
             Log("launcher updated to " + rel.LauncherVersion);
+            Status("Restarting", 100);
             Process.Start(new ProcessStartInfo(exe, "--updated") { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) });
             return true;
         }
@@ -236,7 +295,7 @@ namespace CaliTweaks.Launcher
                 lt.InvokeMember("TargetPath", BindingFlags.SetProperty, null, lnk, new object[] { InstalledExe });
                 lt.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, lnk, new object[] { BaseDir });
                 lt.InvokeMember("IconLocation", BindingFlags.SetProperty, null, lnk, new object[] { InstalledExe + ",0" });
-                lt.InvokeMember("Description", BindingFlags.SetProperty, null, lnk, new object[] { "cali tweaks - Windows tuned for games" });
+                lt.InvokeMember("Description", BindingFlags.SetProperty, null, lnk, new object[] { "RGF21 - Windows tuned for games" });
                 lt.InvokeMember("Save", BindingFlags.InvokeMethod, null, lnk, null);
                 Marshal.FinalReleaseComObject(lnk);
             }
@@ -246,19 +305,58 @@ namespace CaliTweaks.Launcher
         // ---------------- UI helpers ----------------
         static void Status(string text, int percent)
         {
-            var s = splash;
-            if (s == null || s.IsDisposed) return;
-            try { s.BeginInvoke((Action)(() => s.SetStatus(text, percent))); } catch { }
+            Status(text, percent, -1, -1);
         }
 
-        static int Fail(string title, string detail)
+        static void Status(string text, int percent, long got, long total)
+        {
+            var s = splash;
+            if (s == null || s.IsDisposed) return;
+            try { s.BeginInvoke((Action)(() => s.SetStatus(text, percent, got, total))); } catch { }
+        }
+
+        static void SetUpdate(string fromVersion, string toVersion, string kind)
+        {
+            var s = splash;
+            if (s == null || s.IsDisposed) return;
+            try { s.BeginInvoke((Action)(() => s.SetUpdate(fromVersion, toVersion, kind))); } catch { }
+        }
+
+        static void SetIdle(string text)
+        {
+            var s = splash;
+            if (s == null || s.IsDisposed) return;
+            try { s.BeginInvoke((Action)(() => s.SetIdle(text))); } catch { }
+        }
+
+        static void ResetUi()
+        {
+            var s = splash;
+            if (s == null || s.IsDisposed) return;
+            try { s.Invoke((Action)s.ClearError); } catch { }
+        }
+
+        enum PromptResult { Close, Retry }
+
+        static PromptResult PromptFail(string title, string detail, string currentVersion)
         {
             Log("FAIL: " + title + " | " + detail);
             var s = splash;
-            Action show = () => MessageBox.Show(s, title + "\n\n" + detail + "\n\nIf this keeps happening, download cali tweaks again from " + SiteUrl + " or ask in our Discord.",
-                "cali tweaks", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            try { if (s != null && !s.IsDisposed) s.Invoke(show); else show(); } catch { }
-            return 1;
+            if (s == null || s.IsDisposed) return PromptResult.Close;
+            var ev = new ManualResetEvent(false);
+            var result = PromptResult.Close;
+            try
+            {
+                s.Invoke((Action)(() =>
+                {
+                    s.ShowError(title, detail, currentVersion,
+                        delegate { result = PromptResult.Retry; ev.Set(); },
+                        delegate { result = PromptResult.Close; ev.Set(); });
+                }));
+                ev.WaitOne();
+            }
+            catch { try { ev.Set(); } catch { } }
+            return result;
         }
 
         static readonly object logLock = new object();
@@ -278,31 +376,49 @@ namespace CaliTweaks.Launcher
         }
     }
 
-    /// <summary>Small branded splash: logo, name, status line and a thin red progress bar.</summary>
+    /// <summary>
+    /// Branded splash: logo, status, and a thin red bar on a normal start; an "Updating RGF21" screen
+    /// (from -&gt; to, stage, real download progress) while an update runs; an in-window Retry / Close
+    /// error state that never replaces a working install.
+    /// </summary>
     sealed class Splash : Form
     {
-        static readonly Color Bg = Color.FromArgb(12, 12, 15);
-        static readonly Color Border = Color.FromArgb(40, 40, 48);
+        static readonly Color Bg = Color.FromArgb(9, 9, 11);
+        static readonly Color Border = Color.FromArgb(42, 42, 49);
         static readonly Color Red = Color.FromArgb(224, 25, 43);
-        readonly Label status;
+        static readonly Color Muted = Color.FromArgb(139, 139, 148);
+        static readonly Color Dim = Color.FromArgb(94, 94, 104);
+        static readonly Color Track = Color.FromArgb(26, 26, 31);
+
+        readonly Label title;
+        readonly Label version;
+        readonly Label stage;
+        readonly Label progress;
+        readonly Label hint;
+        readonly Label errorDetail;
+        readonly Label footer;
+        readonly Button retryBtn;
+        readonly Button closeBtn;
         readonly System.Windows.Forms.Timer anim;
         int percent = -1;
         float phase;
+        bool showBar = true;
         readonly float k = 1f;   // DPI scale (Control.DeviceDpi needs .NET 4.7, so measure it ourselves)
         Image logo;
+        Action onRetry, onClose;
 
         public Splash()
         {
-            Text = "cali tweaks";
+            Text = "RGF21";
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.CenterScreen;
-            AutoScaleMode = AutoScaleMode.Dpi;
-            AutoScaleDimensions = new SizeF(96F, 96F);
-            ClientSize = new Size(420, 230);
+            AutoScaleMode = AutoScaleMode.None;
             BackColor = Bg;
             ShowInTaskbar = true;
             DoubleBuffered = true;
             try { using (var g = CreateGraphics()) k = g.DpiX / 96f; } catch { }
+            if (k < 0.5f || k > 8f) k = 1f;
+            ClientSize = new Size(S(500), S(340));
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             try
             {
@@ -311,54 +427,213 @@ namespace CaliTweaks.Launcher
             }
             catch { }
 
-            var title = new Label
-            {
-                Text = "cali tweaks",
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI Semibold", 15F, FontStyle.Bold),
-                AutoSize = false,
-                TextAlign = ContentAlignment.MiddleCenter,
-                Bounds = new Rectangle(0, 112, 420, 34),
-                BackColor = Color.Transparent,
-            };
-            status = new Label
-            {
-                Text = "Starting...",
-                ForeColor = Color.FromArgb(160, 160, 172),
-                Font = new Font("Segoe UI", 9.5F),
-                AutoSize = false,
-                TextAlign = ContentAlignment.MiddleCenter,
-                Bounds = new Rectangle(0, 150, 420, 22),
-                BackColor = Color.Transparent,
-            };
-            var ver = new Label
-            {
-                Text = "v" + Program.LauncherVersion,
-                ForeColor = Color.FromArgb(90, 90, 100),
-                Font = new Font("Segoe UI", 8F),
-                AutoSize = true,
-                Location = new Point(12, 206),
-                BackColor = Color.Transparent,
-            };
-            Controls.Add(title); Controls.Add(status); Controls.Add(ver);
+            title = Lab("RGF21", Color.White, "Segoe UI Semibold", 16F, FontStyle.Bold, ContentAlignment.MiddleCenter, 24, 108, 452, 32);
+            version = Lab("", Muted, "Segoe UI", 11F, FontStyle.Regular, ContentAlignment.MiddleCenter, 24, 144, 452, 22);
+            version.Visible = false;
+            stage = Lab("Starting...", Muted, "Segoe UI", 10F, FontStyle.Regular, ContentAlignment.MiddleCenter, 40, 182, 420, 20);
+            progress = Lab("", Dim, "Segoe UI", 9F, FontStyle.Regular, ContentAlignment.MiddleCenter, 40, 222, 420, 20);
+            hint = Lab("", Dim, "Segoe UI", 8.5F, FontStyle.Regular, ContentAlignment.MiddleCenter, 48, 252, 404, 36);
+            hint.Visible = false;
+            errorDetail = Lab("", Muted, "Segoe UI", 9.5F, FontStyle.Regular, ContentAlignment.TopCenter, 40, 154, 420, 96);
+            errorDetail.Visible = false;
+            footer = Lab("v" + Program.LauncherVersion, Dim, "Segoe UI", 8F, FontStyle.Regular, ContentAlignment.MiddleLeft, 14, 314, 200, 18);
+
+            retryBtn = MakeBtn("Retry", true);
+            closeBtn = MakeBtn("Close", false);
+            retryBtn.Visible = false;
+            closeBtn.Visible = false;
+            retryBtn.Click += delegate { var a = onRetry; if (a != null) a(); };
+            closeBtn.Click += delegate { var a = onClose; if (a != null) a(); };
+            PlaceButtons();
+
+            Controls.Add(title);
+            Controls.Add(version);
+            Controls.Add(stage);
+            Controls.Add(progress);
+            Controls.Add(hint);
+            Controls.Add(errorDetail);
+            Controls.Add(footer);
+            Controls.Add(retryBtn);
+            Controls.Add(closeBtn);
+
             anim = new System.Windows.Forms.Timer { Interval = 16 };
-            anim.Tick += delegate { phase += 0.012f; if (phase > 1.4f) phase = -0.4f; Invalidate(BarRect()); };
+            anim.Tick += delegate { phase += 0.012f; if (phase > 1.4f) phase = -0.4f; if (showBar && percent < 0) Invalidate(BarRect()); };
             anim.Start();
             MouseDown += DragMove;
+            title.MouseDown += DragMove;
+            version.MouseDown += DragMove;
+            stage.MouseDown += DragMove;
+            hint.MouseDown += DragMove;
+            footer.MouseDown += DragMove;
+            ApplyRoundedRegion();
         }
+
+        Label Lab(string text, Color fg, string family, float size, FontStyle style, ContentAlignment align, int x, int y, int w, int h)
+        {
+            return new Label
+            {
+                Text = text,
+                ForeColor = fg,
+                Font = new Font(family, size, style),
+                AutoSize = false,
+                TextAlign = align,
+                Bounds = new Rectangle(S(x), S(y), S(w), S(h)),
+                BackColor = Color.Transparent,
+            };
+        }
+
+        Button MakeBtn(string text, bool primary)
+        {
+            var b = new Button
+            {
+                Text = text,
+                FlatStyle = FlatStyle.Flat,
+                ForeColor = Color.White,
+                Font = new Font("Segoe UI Semibold", 9.5F, FontStyle.Bold),
+                Size = new Size(S(150), S(36)),
+                Cursor = Cursors.Hand,
+                TabStop = true,
+                UseVisualStyleBackColor = false,
+            };
+            b.FlatAppearance.BorderSize = 1;
+            if (primary)
+            {
+                b.BackColor = Red;
+                b.FlatAppearance.BorderColor = Color.FromArgb(255, 95, 109);
+                b.FlatAppearance.MouseOverBackColor = Color.FromArgb(240, 50, 68);
+                b.FlatAppearance.MouseDownBackColor = Color.FromArgb(196, 20, 38);
+            }
+            else
+            {
+                b.BackColor = Color.FromArgb(26, 26, 31);
+                b.FlatAppearance.BorderColor = Color.FromArgb(46, 46, 53);
+                b.FlatAppearance.MouseOverBackColor = Color.FromArgb(38, 38, 44);
+                b.FlatAppearance.MouseDownBackColor = Color.FromArgb(18, 18, 22);
+            }
+            return b;
+        }
+
+        void PlaceButtons()
+        {
+            int gap = S(16), w = retryBtn.Width, y = S(292);
+            int x0 = (ClientSize.Width - (w * 2 + gap)) / 2;
+            retryBtn.Location = new Point(x0, y);
+            closeBtn.Location = new Point(x0 + w + gap, y);
+        }
+
+        int S(int px) { return (int)Math.Round(px * (double)k); }
 
         static byte[] ReadAll(Stream s) { using (var ms = new MemoryStream()) { s.CopyTo(ms); return ms.ToArray(); } }
 
-        public void SetStatus(string text, int pct)
+        public void SetStatus(string text, int pct, long got, long total)
         {
-            if (text != null) status.Text = text;
+            if (text != null) stage.Text = text;
             percent = pct;
-            Invalidate(BarRect());
+            if (got >= 0 || total >= 0) progress.Text = FormatProgress(got, total, pct);
+            else if (text != null) progress.Text = (pct >= 0 && pct < 100) ? (pct.ToString(CultureInfo.InvariantCulture) + "%") : "";
+            if (showBar) Invalidate(BarRect());
+        }
+
+        public void SetUpdate(string fromVersion, string toVersion, string kind)
+        {
+            ClearErrorVisuals(false);
+            if (kind == "launcher") title.Text = "Updating the launcher";
+            else if (string.IsNullOrEmpty(fromVersion)) title.Text = "Installing RGF21";
+            else title.Text = "Updating RGF21";
+            if (string.IsNullOrEmpty(fromVersion)) version.Text = "Version " + toVersion;
+            else version.Text = fromVersion + "  ->  " + toVersion;
+            version.Visible = true;
+            stage.Visible = true;
+            progress.Visible = true;
+            progress.Text = "";
+            hint.Text = string.IsNullOrEmpty(fromVersion)
+                ? "RGF21 will start once the download is verified."
+                : "Your current version stays until the update is verified.";
+            hint.Visible = true;
+            footer.Visible = false;
+            showBar = true;
+            percent = 0;
+            if (!anim.Enabled) anim.Start();
+            Invalidate();
+        }
+
+        public void SetIdle(string text)
+        {
+            ClearErrorVisuals(false);
+            title.Text = "RGF21";
+            version.Visible = false;
+            stage.Visible = true;
+            stage.Text = text ?? "Starting RGF21...";
+            progress.Visible = true;
+            progress.Text = "";
+            hint.Visible = false;
+            footer.Visible = true;
+            showBar = true;
+            if (!anim.Enabled) anim.Start();
+            Invalidate();
+        }
+
+        public void ShowError(string titleText, string detail, string currentVersion, Action retry, Action close)
+        {
+            onRetry = retry;
+            onClose = close;
+            title.Text = titleText;
+            version.Visible = false;
+            stage.Visible = false;
+            progress.Visible = false;
+            hint.Visible = false;
+            footer.Visible = false;
+            errorDetail.Text = detail ?? "";
+            errorDetail.Visible = true;
+            retryBtn.Visible = true;
+            closeBtn.Visible = true;
+            closeBtn.Text = string.IsNullOrEmpty(currentVersion) ? "Close" : ("Start " + currentVersion);
+            showBar = false;
+            anim.Stop();
+            Invalidate();
+        }
+
+        public void ClearError()
+        {
+            ClearErrorVisuals(true);
+        }
+
+        void ClearErrorVisuals(bool resetIdle)
+        {
+            onRetry = null;
+            onClose = null;
+            errorDetail.Visible = false;
+            errorDetail.Text = "";
+            retryBtn.Visible = false;
+            closeBtn.Visible = false;
+            closeBtn.Text = "Close";
+            if (resetIdle) SetIdle("Checking for updates...");
+        }
+
+        internal static string FormatProgress(long got, long total, int percent)
+        {
+            if (got < 0 && total <= 0) return percent >= 0 ? (percent.ToString(CultureInfo.InvariantCulture) + "%") : "";
+            string a = FormatSize(got < 0 ? 0 : got);
+            if (total > 0)
+            {
+                string s = a + " of " + FormatSize(total);
+                if (percent >= 0) s += " (" + percent.ToString(CultureInfo.InvariantCulture) + "%)";
+                return s;
+            }
+            return a;
+        }
+
+        internal static string FormatSize(long n)
+        {
+            if (n < 0) n = 0;
+            double mb = n / (1024.0 * 1024.0);
+            if (mb < 0.1) return (n / 1024.0).ToString("0.0", CultureInfo.InvariantCulture) + " KB";
+            return mb.ToString("0.0", CultureInfo.InvariantCulture) + " MB";
         }
 
         Rectangle BarRect()
         {
-            return new Rectangle((int)(60 * k), (int)(186 * k), (int)(300 * k), Math.Max(3, (int)(4 * k)));
+            return new Rectangle(S(48), S(208), S(404), Math.Max(6, S(8)));
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -370,25 +645,86 @@ namespace CaliTweaks.Launcher
             // soft red glow behind the logo
             using (var path = new GraphicsPath())
             {
-                var gr = new RectangleF(210 * k - 90 * k, 58 * k - 70 * k, 180 * k, 140 * k);
+                var gr = new RectangleF(S(250) - S(90), S(56) - S(70), S(180), S(140));
                 path.AddEllipse(gr);
-                using (var pgb = new PathGradientBrush(path) { CenterColor = Color.FromArgb(70, Red), SurroundColors = new[] { Color.FromArgb(0, Red) } })
+                using (var pgb = new PathGradientBrush(path) { CenterColor = Color.FromArgb(80, Red), SurroundColors = new[] { Color.FromArgb(0, Red) } })
                     g.FillPath(pgb, path);
             }
-            if (logo != null) g.DrawImage(logo, new RectangleF(210 * k - 38 * k, 24 * k, 76 * k, 76 * k));
-            using (var pen = new Pen(Border)) g.DrawRectangle(pen, 0, 0, ClientSize.Width - 1, ClientSize.Height - 1);
+            if (logo != null) g.DrawImage(logo, new RectangleF(S(250) - S(36), S(22), S(72), S(72)));
+            using (var pen = new Pen(Border, Math.Max(1f, k)))
+            using (var outline = RoundPath(new RectangleF(0.5f, 0.5f, ClientSize.Width - 1f, ClientSize.Height - 1f), S(16)))
+                g.DrawPath(pen, outline);
+            if (!showBar) return;
             var bar = BarRect();
-            using (var track = new SolidBrush(Color.FromArgb(34, 34, 40))) g.FillRectangle(track, bar);
+            var barF = new RectangleF(bar.X, bar.Y, bar.Width, bar.Height);
+            float rad = bar.Height / 2f;
+            using (var track = new SolidBrush(Track))
+            using (var trackPath = RoundPath(barF, rad))
+                g.FillPath(track, trackPath);
             using (var fill = new SolidBrush(Red))
             {
                 if (percent >= 0)
-                    g.FillRectangle(fill, bar.X, bar.Y, bar.Width * Math.Min(100, percent) / 100, bar.Height);
+                {
+                    float w = bar.Width * Math.Min(100, percent) / 100f;
+                    if (w >= 1f)
+                    {
+                        var fillR = new RectangleF(bar.X, bar.Y, Math.Max(w, rad * 2f), bar.Height);
+                        if (fillR.Right > bar.Right) fillR.Width = bar.Width;
+                        using (var fp = RoundPath(fillR, rad)) g.FillPath(fill, fp);
+                    }
+                }
                 else
                 {
                     float w = bar.Width * 0.3f, x = bar.X + phase * bar.Width;
                     float x0 = Math.Max(bar.X, x), x1 = Math.Min(bar.Right, x + w);
-                    if (x1 > x0) g.FillRectangle(fill, x0, bar.Y, x1 - x0, bar.Height);
+                    if (x1 - x0 >= 1f)
+                    {
+                        var fillR = new RectangleF(x0, bar.Y, Math.Max(x1 - x0, rad * 2f), bar.Height);
+                        if (fillR.Right > bar.Right) fillR.X = bar.Right - fillR.Width;
+                        if (fillR.X < bar.X) fillR.X = bar.X;
+                        using (var fp = RoundPath(fillR, rad)) g.FillPath(fill, fp);
+                    }
                 }
+            }
+        }
+
+        static GraphicsPath RoundPath(RectangleF r, float radius)
+        {
+            var p = new GraphicsPath();
+            float d = radius * 2f;
+            if (d < 0.1f) d = 0.1f;
+            if (d > r.Height) d = r.Height;
+            if (d > r.Width) d = Math.Max(0.1f, r.Width);
+            p.AddArc(r.X, r.Y, d, d, 180, 90);
+            p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            p.CloseFigure();
+            return p;
+        }
+
+        void ApplyRoundedRegion()
+        {
+            try
+            {
+                using (var path = RoundPath(new RectangleF(0, 0, ClientSize.Width, ClientSize.Height), S(16)))
+                {
+                    var rgn = new Region(path);
+                    var old = Region;
+                    Region = rgn;
+                    if (old != null) old.Dispose();
+                }
+            }
+            catch { }
+        }
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var cp = base.CreateParams;
+                cp.ClassStyle |= 0x00020000;   // CS_DROPSHADOW
+                return cp;
             }
         }
 
@@ -398,6 +734,32 @@ namespace CaliTweaks.Launcher
         {
             if (e.Button != MouseButtons.Left) return;
             ReleaseCapture(); SendMessage(Handle, 0xA1, (IntPtr)2, IntPtr.Zero);
+        }
+
+        bool forceClose;
+
+        public void ForceClose()
+        {
+            forceClose = true;
+            Close();
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            // Closing the window from the taskbar / Alt+F4 while the error buttons are up
+            // is the same as Close (or Start the current version). Cancel so Run() can
+            // finish and ForceClose the form itself; otherwise the process can exit
+            // before the current app is started.
+            if (!forceClose && retryBtn.Visible && onClose != null)
+            {
+                e.Cancel = true;
+                var a = onClose;
+                onClose = null;
+                onRetry = null;
+                a();
+                return;
+            }
+            base.OnFormClosing(e);
         }
 
         protected override void Dispose(bool disposing)
