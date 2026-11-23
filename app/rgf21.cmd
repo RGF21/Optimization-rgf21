@@ -57,7 +57,7 @@ $PremiumTeaser = @{
     'AMD' = @('Flip queue size: 1 frame', 'ULPS off (card never powers down)', 'Core clock deep sleep off', 'DMA power gating off', 'Memory stutter mode off', 'AMD telemetry and update tasks off', 'Radeon Software doesn''t start with Windows', 'AMD Crash Defender off', 'AMD External Events Utility off', 'AMD HD Audio off')
     'Discord' = @('Discord hardware acceleration off', 'Discord runs at below-normal priority')
     'Fortnite' = @('Fortnite: Competitive (max FPS) profile', 'ROB RUN: best-performance Windows profile', 'Play button for each installed game', 'V-Sync off', 'Dynamic resolution off', 'Mouse acceleration off', 'Energy saving off', 'Lumen, Nanite and anti-aliasing off', 'Motion blur off', 'Grass off', 'FPS counter on', 'Lobby videos off', '3D headphones', 'Lock the settings file')
-    'Interrupts' = @('Graphics card interrupts on their own core', 'Graphics card on MSI interrupts', 'Mouse and keyboard USB on their own core', 'Network card on MSI interrupts', 'Interrupt moderation off')
+    'Interrupts' = @('Graphics card interrupts on their own core', 'Graphics card on MSI interrupts', 'Mouse and keyboard USB on their own core', 'USB controllers and hubs never sleep', 'Network card on MSI interrupts', 'Interrupt moderation off')
     'Input' = @('Mouse acceleration off', 'Mouse Keys shortcut off', 'Keyboard and mouse never sleep', 'Fastest key repeat', 'Alt+Shift language switching off')
     'NVIDIA' = @('Low latency mode: On', 'Power management: prefer maximum performance', 'Preferred refresh rate: highest available', 'Vertical sync: force off', 'Maximum performance everywhere', 'Texture filtering: high performance', 'DLSS: newest model in every game', 'Shader cache: unlimited', 'OpenGL games: 1 frame queued', 'Threaded optimization: On', 'Vulkan and OpenGL present through DirectX', 'NVIDIA telemetry off', 'Ansel off', 'NVIDIA telemetry and update tasks off', 'NVIDIA Control Panel off the desktop menu', 'NVIDIA HD Audio off', 'NVIDIA Display Container off', 'NVIDIA App off (stays installed)', 'NVIDIA network service off', 'NVIDIA GameStream service off', 'NVIDIA tray icon off')
     'Network' = @('Match packet size (MTU) to your line', 'Network card: all power saving off', 'Network card: strip to gaming essentials', 'Network card never sleeps', 'Nagle and delayed ACK off', 'No network throttling', 'Network data usage monitor off', 'Game traffic priority (QoS)', 'No uploading updates to other PCs', 'Cap background update downloads', 'LLMNR off')
@@ -873,7 +873,7 @@ function ConvertFrom-PackValue($v) {
 function Get-PremiumTweaks {
     if (-not $script:PackTweaks) { return }
     $ownPages = @('Interrupts')   # pages added after 4.4.1 that a pack tweak may name in Page
-    $moves = @{ 'gpu-irq-affinity' = 'Interrupts'; 'gpu-msi' = 'Interrupts'; 'usb-irq-affinity' = 'Interrupts'; 'nic-msi' = 'Interrupts'; 'interrupt-moderation' = 'Interrupts' }
+    $moves = @{ 'gpu-irq-affinity' = 'Interrupts'; 'gpu-msi' = 'Interrupts'; 'usb-irq-affinity' = 'Interrupts'; 'xhci-idle-off' = 'Interrupts'; 'nic-msi' = 'Interrupts'; 'interrupt-moderation' = 'Interrupts' }
     foreach ($x in @($script:PackTweaks)) {
         $t = ConvertFrom-PackValue $x
         if ($t -is [hashtable]) {
@@ -5983,7 +5983,7 @@ function Open-Page([string]$Id) {
 $Sections = @{
     Interrupts = @(
         @{ Title = 'Graphics card'; Glyph = 0xE7F4; Desc = 'Which core handles the card, and MSI mode.'; Ids = 'gpu-irq-affinity', 'gpu-msi' }
-        @{ Title = 'Mouse and keyboard'; Glyph = 0xE962; Desc = 'The USB controller your mouse and keyboard use.'; Ids = 'usb-irq-affinity' }
+        @{ Title = 'USB (xHCI)'; Glyph = 0xE962; Desc = 'The USB controllers and hubs your mouse, keyboard and headset use.'; Ids = 'usb-irq-affinity', 'xhci-idle-off' }
         @{ Title = 'Network card'; Glyph = 0xE839; Desc = 'How the network card signals new packets.'; Ids = 'nic-msi', 'interrupt-moderation' }
     )
     AMD = @(
