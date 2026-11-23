@@ -21,6 +21,7 @@
   <ItemGroup>
     <Compile Include="src\Program.cs;src\UpdateCore.cs;$(KeysFile)" />
     <EmbeddedResource Include="src\logo.png" LogicalName="CaliTweaks.logo.png" />
+    <EmbeddedResource Include="src\app.ico" LogicalName="CaliTweaks.app.ico" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.Runtime.Serialization" />

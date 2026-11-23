@@ -32,7 +32,7 @@ namespace CaliTweaks.Launcher
 #if TESTV2
         public const string LauncherVersion = "1.1.1";   // test build only
 #else
-        public const string LauncherVersion = "1.2.0";
+        public const string LauncherVersion = "1.2.1";
 #endif
 #if TESTURL
         static readonly string VersionUrl = Environment.GetEnvironmentVariable("CALI_TEST_VERSION_URL");   // test build only
@@ -177,6 +177,7 @@ namespace CaliTweaks.Launcher
             }
 
             ShortcutOnFirstRun();
+            try { RefreshIcons(); } catch (Exception ex) { Log("icons: " + ex.Message); }
             SetIdle("Starting RGF21...");
             Status("Starting RGF21...", 100);
             return LaunchApp();
@@ -287,6 +288,91 @@ namespace CaliTweaks.Launcher
                 File.WriteAllText(marker, DateTime.UtcNow.ToString("o"));
             }
             catch (Exception ex) { Log("shortcut: " + ex.Message); }
+        }
+
+        [DllImport("shell32.dll")] static extern void SHChangeNotify(int eventId, uint flags, IntPtr item1, IntPtr item2);
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern void SHChangeNotify(int eventId, uint flags, string item1, IntPtr item2);
+        const int SHCNE_UPDATEITEM = 0x00002000, SHCNE_ASSOCCHANGED = 0x08000000;
+        const uint SHCNF_IDLIST = 0x0000, SHCNF_PATHW = 0x0005, SHCNF_FLUSHNOWAIT = 0x3000;   // never block on Explorer
+
+        /// <summary>Once per launcher version: makes Windows show the current RGF21 logo everywhere it shows the launcher.
+        /// Old installs keep stale icons (the old "cali tweaks" C, the 1.1.1 tile) in Explorer's icon cache and in
+        /// shortcuts that still point at CaliTweaks.exe. This swaps leftover "cali tweaks" shortcuts, points every
+        /// RGF21 / cali tweaks shortcut (Start Menu, Desktop, pinned taskbar/Start) at RGF21.exe with its icon, refreshes
+        /// the legacy CaliTweaks.exe copy, and tells Explorer to reload the icons.</summary>
+        static void RefreshIcons()
+        {
+            var marker = Path.Combine(BaseDir, "icons-" + LauncherVersion + ".done");
+            if (File.Exists(marker) || !File.Exists(InstalledExe)) return;
+            var legacy = Path.Combine(BaseDir, "CaliTweaks.exe");
+            if (File.Exists(legacy) && !string.Equals(Path.GetFullPath(Application.ExecutablePath), Path.GetFullPath(legacy), StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    var have = UpdateCore.ParseVersion(FileVersionInfo.GetVersionInfo(legacy).FileVersion);
+                    if (have == null || have < UpdateCore.ParseVersion(LauncherVersion)) { UpdateCore.ReplaceAtomically(legacy, File.ReadAllBytes(InstalledExe)); Log("refreshed " + legacy); }
+                }
+                catch (Exception ex) { Log("legacy exe: " + ex.Message); }
+            }
+            var programs = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+            var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+            var ql = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Microsoft", "Internet Explorer", "Quick Launch");
+            foreach (var dir in new[] { programs, desktop })
+            {
+                try
+                {
+                    var oldLnk = Path.Combine(dir, "cali" + " tweaks.lnk");
+                    if (!File.Exists(oldLnk)) continue;
+                    MakeShortcut(Path.Combine(dir, "RGF21.lnk"));
+                    if (File.Exists(Path.Combine(dir, "RGF21.lnk"))) try { File.Delete(oldLnk); } catch { }
+                }
+                catch (Exception ex) { Log("shortcut swap: " + ex.Message); }
+            }
+            int fixedCount = 0;
+            foreach (var dir in new[] { programs, desktop, ql, Path.Combine(ql, "User Pinned", "TaskBar"), Path.Combine(ql, "User Pinned", "StartMenu") })
+            {
+                if (!Directory.Exists(dir)) continue;
+                string[] links;
+                try { links = Directory.GetFiles(dir, "*.lnk"); } catch { continue; }
+                foreach (var lnk in links) { try { if (RetargetShortcut(lnk)) fixedCount++; } catch (Exception ex) { Log("shortcut " + Path.GetFileName(lnk) + ": " + ex.Message); } }
+            }
+            foreach (var f in new[] { InstalledExe, legacy })
+                if (File.Exists(f)) SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSHNOWAIT, f, IntPtr.Zero);
+            SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST | SHCNF_FLUSHNOWAIT, IntPtr.Zero, IntPtr.Zero);
+            File.WriteAllText(marker, DateTime.UtcNow.ToString("o"));
+            Log("icons refreshed, shortcuts updated: " + fixedCount);
+        }
+
+        /// <summary>If the shortcut opens this launcher (RGF21.exe or the old CaliTweaks.exe in our folder), point it at
+        /// RGF21.exe with its icon and re-save it so Explorer redraws it. Other shortcuts are left alone.</summary>
+        static bool RetargetShortcut(string lnkPath)
+        {
+            var t = Type.GetTypeFromProgID("WScript.Shell");
+            if (t == null) return false;
+            object sh = Activator.CreateInstance(t);
+            try
+            {
+                object lnk = t.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, sh, new object[] { lnkPath });
+                try
+                {
+                    var lt = lnk.GetType();
+                    var target = lt.InvokeMember("TargetPath", BindingFlags.GetProperty, null, lnk, null) as string;
+                    if (string.IsNullOrEmpty(target)) return false;
+                    string full;
+                    try { full = Path.GetFullPath(target); } catch { return false; }
+                    if (!string.Equals(Path.GetDirectoryName(full), Path.GetFullPath(BaseDir), StringComparison.OrdinalIgnoreCase)) return false;
+                    var name = Path.GetFileName(full);
+                    if (!name.Equals("RGF21.exe", StringComparison.OrdinalIgnoreCase) && !name.Equals("CaliTweaks.exe", StringComparison.OrdinalIgnoreCase)) return false;
+                    lt.InvokeMember("TargetPath", BindingFlags.SetProperty, null, lnk, new object[] { InstalledExe });
+                    lt.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, lnk, new object[] { BaseDir });
+                    lt.InvokeMember("IconLocation", BindingFlags.SetProperty, null, lnk, new object[] { InstalledExe + ",0" });
+                    lt.InvokeMember("Save", BindingFlags.InvokeMethod, null, lnk, null);
+                }
+                finally { Marshal.FinalReleaseComObject(lnk); }
+            }
+            finally { Marshal.FinalReleaseComObject(sh); }
+            SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSHNOWAIT, lnkPath, IntPtr.Zero);
+            return true;
         }
 
         static void MakeShortcut(string lnkPath)
@@ -426,7 +512,14 @@ namespace CaliTweaks.Launcher
             try { using (var g = CreateGraphics()) k = g.DpiX / 96f; } catch { }
             if (k < 0.5f || k > 8f) k = 1f;
             ClientSize = new Size(S(500), S(340));
-            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            // Window/taskbar icon from the .ico built into this exe (not Explorer's cached icon for the path, which can be an old logo).
+            try
+            {
+                using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("CaliTweaks.app.ico"))
+                    if (s != null) Icon = new Icon(new MemoryStream(ReadAll(s)));
+            }
+            catch { }
+            if (Icon == null) try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             try
             {
                 using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("CaliTweaks.logo.png"))
