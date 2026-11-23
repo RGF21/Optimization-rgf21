@@ -95,6 +95,9 @@ export function validatePack({ tweaks, engine = '', ui = '' }) {
     if (!(typeof t.Rec === 'boolean' || isCode(t.Rec))) errors.push(`${w}: Rec must be true/false or {"$ps": code}`);
     for (const k of ['Section', 'Missing', 'After']) if (k in t && typeof t[k] !== 'string') errors.push(`${w}: ${k} must be text`);
     if ('Info' in t && !(typeof t.Info === 'string' || (Array.isArray(t.Info) && t.Info.every((x) => typeof x === 'string')))) errors.push(`${w}: Info must be text or a list of lines`);
+    // 4.4.2: a retired tweak stays only so people who applied it can undo it. Older apps hide it through Cpu,
+    // 4.4.2+ shows it only while it is still on (Missing = why it was retired).
+    if (t.Section === 'Retired' && (t.Rec !== false || t.Cpu !== 'Retired' || typeof t.Missing !== 'string')) errors.push(`${w}: a retired tweak needs Rec false, Cpu "Retired" and Missing (the reason)`);
     if ('Available' in t && !isCode(t.Available)) errors.push(`${w}: Available must be {"$ps": code}`);
     const mech = MECHANISMS.filter((k) => k in t);
     if (mech.length !== 1) errors.push(`${w}: needs exactly one of Reg, Svc, Tasks, Power, Nv, Ini or Detect/Apply/Revert (has ${mech.join(', ') || 'none'})`);

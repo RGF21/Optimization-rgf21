@@ -238,3 +238,16 @@ test('site data: free tweak count comes from the server free pack (4.3.9+), not 
   assert.equal(old.freeCount, 0);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('site data: retired tweaks (Section Retired, kept only for undo) are not counted', async () => {
+  const fs = await import('node:fs'); const os = await import('node:os'); const path = await import('node:path');
+  const { tweakCatalog } = await import('../src/site-data.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cat-'));
+  fs.mkdirSync(path.join(dir, 'dl')); fs.mkdirSync(path.join(dir, 'free')); fs.mkdirSync(path.join(dir, 'prem'));
+  fs.writeFileSync(path.join(dir, 'free', 'engine.ps1'), "@{ Id = 'a'; Cat = 'Privacy'; Level = 'Safe' }\n@{ Id = 'b'; Cat = 'Gaming'; Level = 'Safe'; Section = 'Retired' }\n");
+  fs.writeFileSync(path.join(dir, 'prem', 'tweaks.json'), JSON.stringify([{ Cat: 'Network' }, { Cat: 'Network', Section: 'Retired' }, { Cat: 'AMD', Section: 'Retired' }]));
+  const c = tweakCatalog({ downloadsDir: path.join(dir, 'dl'), premiumPackDir: path.join(dir, 'prem'), freePackDir: path.join(dir, 'free') });
+  assert.equal(c.freeCount, 1); assert.equal(c.premiumCount, 1); assert.equal(c.total, 2);
+  assert.deepEqual(c.premium.map((r) => r.key), ['Network']);
+  fs.rmSync(dir, { recursive: true, force: true });
+});

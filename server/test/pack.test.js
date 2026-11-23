@@ -242,3 +242,13 @@ test('validatePack: Page names a newer app page (4.4.2 Interrupts) while Cat sta
   assert.match(validatePack({ tweaks: [{ ...base, Page: 'Nope' }], engine: 'function Invoke-PremiumAction {}' }).errors.join(';'), /Page must be one of Interrupts/);
   assert.ok(!('Page' in undoItem({ ...base, Page: 'Interrupts' })));
 });
+
+test('pack: a retired tweak must be hidden from older apps, never recommended, and say why', () => {
+  const ok = { Id: 'old-1', Cat: 'Network', Name: 'Old (retired)', Level: 'Safe', Rec: false, Desc: 'd', Section: 'Retired', Cpu: 'Retired', Missing: 'why', Reg: [{ P: 'HKLM:\\A', N: 'B', On: 1, Off: null }] };
+  assert.deepEqual(validatePack({ tweaks: [ok] }).errors, []);
+  for (const bad of [{ ...ok, Rec: true }, { ...ok, Cpu: undefined }, { ...ok, Missing: undefined }]) {
+    assert.match(validatePack({ tweaks: [bad] }).errors.join(), /retired tweak needs/);
+  }
+  const u = undoItem(ok);   // still in the undo list, so "Undo Premium changes" turns it off
+  assert.deepEqual(u.Reg, [{ P: 'HKLM:\\A', N: 'B', T: 'DWord', Off: null }]);
+});

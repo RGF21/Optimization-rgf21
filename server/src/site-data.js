@@ -40,6 +40,7 @@ export function tweakCatalog({ downloadsDir, premiumPackDir, freePackDir = null 
   const parseFree = (t) => {
     const tweaks = {}, installs = {};
     for (const m of t.matchAll(/@\{ Id = '[^']+'; Cat = '([^']+)'([^\n]*)/g)) {
+      if (/Section = 'Retired'/.test(m[2])) continue;   // retired: kept only so people can undo it
       const bucket = /Level = '/.test(m[2]) ? tweaks : installs;
       bucket[m[1]] = (bucket[m[1]] || 0) + 1;
     }
@@ -53,7 +54,7 @@ export function tweakCatalog({ downloadsDir, premiumPackDir, freePackDir = null 
     const j = JSON.parse(t);
     const list = Array.isArray(j) ? j : (j.tweaks || []);
     const c = {};
-    for (const x of list) { const k = String(x?.Cat || 'Other'); c[k] = (c[k] || 0) + 1; }
+    for (const x of list) { if (x?.Section === 'Retired') continue; const k = String(x?.Cat || 'Other'); c[k] = (c[k] || 0) + 1; }
     return c;
   }, null);
   const rows = (obj, labels) => Object.entries(obj || {}).map(([k, n]) => ({ key: k, name: labels[k] || k, n })).sort((a, b) => b.n - a.n);

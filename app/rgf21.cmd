@@ -1331,7 +1331,7 @@ $JobScript = {
         $script:fnIni = $null       # and Fortnite's settings file
         foreach ($t in $tweaks) {
             $sync.CurrentName = $t.Name
-            try { $sync.State[$t.Id] = Test-Tweak $t } catch { $sync.State[$t.Id] = $null }
+            try { $st = Test-Tweak $t; if ($t.Section -eq 'Retired' -and $st -ne $true) { $st = $null }; $sync.State[$t.Id] = $st } catch { $sync.State[$t.Id] = $null }
             try {
                 if ($t.Rec -is [scriptblock]) { $sync.Rec[$t.Id] = [bool](& $t.Rec) } else { $sync.Rec[$t.Id] = [bool]$t.Rec }
             } catch { $sync.Rec[$t.Id] = $false }
@@ -2155,9 +2155,13 @@ function Start-SecureFetch([string]$Url, [string]$Auth, [hashtable]$Fields, [scr
     $job
 }
 
+# 4.4.2: a retired tweak (Section 'Retired') stays in the packs only so people who applied it can undo it.
+# It is shown only while it is still on here; once off it disappears. Older apps hide it through Cpu = 'Retired'.
+function Test-RetiredHidden($t) { $t.Section -eq 'Retired' -and -not $script:State[$t.Id] }
+
 # The Premium switches this PC can use (same filter as the free ones).
 function Select-PcTweaks($List) {
-    @($List | Where-Object { $_ -and ($_.Cat -ne 'NVIDIA' -or $HasNvidia) -and ($_.Cat -ne 'AMD' -or $HasAmd) -and (-not $_.Cpu -or $_.Cpu -eq $CpuVendor) -and ($_.Cat -ne 'Fortnite' -or $HasFortnite) })
+    @($List | Where-Object { $_ -and ($_.Cat -ne 'NVIDIA' -or $HasNvidia) -and ($_.Cat -ne 'AMD' -or $HasAmd) -and (-not $_.Cpu -or $_.Cpu -eq $CpuVendor -or $_.Section -eq 'Retired') -and ($_.Cat -ne 'Fortnite' -or $HasFortnite) })
 }
 
 function Test-PremiumFresh {
@@ -2210,7 +2214,7 @@ function Import-PremiumPack([string]$Plain) {
     Save-UndoCache   # offline undo also covers the Premium switches
     $script:PremiumConfirmedAt = Get-Date
     Set-IsPremium
-    try { $SearchHint.Text = "Search $(@($script:Tweaks | Where-Object { $_.Kind -ne 'startup' }).Count) tweaks" } catch { }
+    try { $SearchHint.Text = "Search $(@($script:Tweaks | Where-Object { $_.Kind -ne 'startup' -and $_.Section -ne 'Retired' }).Count) tweaks" } catch { }
     Write-UiLog "Premium loaded: $($new.Count) Premium tweaks and every Premium page are ready."
     # Read the state of the new switches: the first PC check does it if it hasn't started yet.
     if ($script:CardsReady) { if ($script:Job) { $script:DetectAfterJob = $true } else { Start-Work 'detect' } }
@@ -2230,7 +2234,7 @@ function Remove-PremiumPack([string]$Why = '', [switch]$Quiet) {
         $script:PackState = ''
         Set-IsPremium
         Write-UiLog ('Premium content unloaded' + $(if ($Why) { " ($Why)." } else { '.' }))
-        try { $SearchHint.Text = "Search $(@($script:Tweaks | Where-Object { $_.Kind -ne 'startup' }).Count) tweaks"; Update-Counts; Update-Pending } catch { }
+        try { $SearchHint.Text = "Search $(@($script:Tweaks | Where-Object { $_.Kind -ne 'startup' -and $_.Section -ne 'Retired' }).Count) tweaks"; Update-Counts; Update-Pending } catch { }
         if ($script:CardsReady -and $script:Page -and -not $script:SearchActive) { Show-Page $script:Page }
     }
 }
@@ -3053,7 +3057,7 @@ $script:FnValueDefs = @()   # Fortnite values come with the Premium pack
 $ErrorActionPreference = 'Continue'   # the engine sets Stop; the window must never die on a stray error
 
 $InstallItems =@(Get-InstallItems | Where-Object { $_.Needs -ne 'NVIDIA' -or $HasNvidia })
-$TweakCount = @($Tweaks | Where-Object { $_.Kind -ne 'startup' }).Count
+$TweakCount = @($Tweaks | Where-Object { $_.Kind -ne 'startup' -and $_.Section -ne 'Retired' }).Count
 
 # Every page belongs to one sidebar group (Tab); the sidebar lists the pages of each group under a
 # small header, in this order (4.4.2: regrouped - Home, Performance, Games, Network, Windows, Apps, More).
@@ -5983,7 +5987,7 @@ $Sections = @{
         @{ Title = 'Network card'; Glyph = 0xE839; Desc = 'How the network card signals new packets.'; Ids = 'nic-msi', 'interrupt-moderation' }
     )
     AMD = @(
-        @{ Title = 'Latency'; Glyph = 0xEC4A; Desc = 'Fewer frames waiting, no power-down stutter.'; Ids = 'amd-flipqueue', 'amd-ulps' }
+        @{ Title = 'Latency'; Glyph = 0xEC4A; Desc = 'Fewer frames waiting, no power-down stutter.'; Ids = 'amd-ulps' }
         @{ Title = 'Clocks and power (advanced)'; Glyph = 0xE945; Desc = 'Keep parts of the card awake for steadier frame times. More heat at idle.'; Ids = 'amd-deepsleep', 'amd-powergating', 'amd-stutter' }
         @{ Title = 'Driver debloat'; Glyph = 0xE74D; Desc = 'Telemetry, updaters and helpers Radeon Software adds.'; Ids = 'amd-tasks', 'amd-startup', 'amd-crashdefender', 'amd-external', 'amd-hdaudio' }
     )
@@ -6027,7 +6031,7 @@ $Sections = @{
         @{ Title = 'Sleep and startup'; Glyph = 0xE7E8; Desc = 'Clean boots instead of half-hibernated ones.'; Ids = 'fast-startup', 'hibernation' }
     )
     Network = @(
-        @{ Title = 'Latency'; Glyph = 0xEC4A; Desc = 'Lower, steadier ping in game.'; Ids = 'mtu', 'nagle', 'net-throttling', 'qos' }
+        @{ Title = 'Latency'; Glyph = 0xEC4A; Desc = 'Lower, steadier ping in game.'; Ids = 'mtu', 'nagle', 'qos' }
         @{ Title = 'Network card'; Glyph = 0xE839; Desc = 'Your adapter answers right away and never naps.'
            Ids = 'interrupt-moderation', 'nic-eee', 'nic-debloat', 'nic-sleep', 'nic-msi' }
         @{ Title = 'Background traffic'; Glyph = 0xE895; Desc = 'Stop Windows using your line behind your back.'; Ids = 'ndu', 'do-p2p', 'do-cap', 'llmnr' }
@@ -6217,7 +6221,7 @@ function Add-AudioChecks {
 }
 
 function Add-TweakSections([string]$Id, $Page) {
-    $list = @($Tweaks | Where-Object { $_.Cat -eq $Id })
+    $list = @($Tweaks | Where-Object { $_.Cat -eq $Id -and -not (Test-RetiredHidden $_) })
     if (-not $list) {
         [void]$ContentPanel.Children.Add((New-CheckCard 'info' 'Nothing here' 'No apps start with Windows from the Run keys or Startup folders.'))
         return
@@ -6389,7 +6393,7 @@ function Show-Search([string]$Query) {
     $PageTitle.Text = 'Search'
     $HeaderActions.Children.Clear()
     $ContentPanel.Children.Clear()
-    $list = @($Tweaks | Where-Object { ($_.Name -like "*$Query*" -or $_.Desc -like "*$Query*") -and -not (Test-PageLocked $_.Cat) })
+    $list = @($Tweaks | Where-Object { ($_.Name -like "*$Query*" -or $_.Desc -like "*$Query*") -and -not (Test-PageLocked $_.Cat) -and -not (Test-RetiredHidden $_) })
     $PageDesc.Text = "$($list.Count) tweak(s) matching `"$Query`""
     foreach ($t in $list) { Add-Detached $ContentPanel $script:Ui[$t.Id].Card }
     if (-not $list) {
@@ -7204,6 +7208,7 @@ function Complete-Work {
                 if ($t.Missing) { $u.Note.Text = $t.Missing }
                 $u.Note.Visibility = 'Visible'
             }
+            elseif ($t.Section -eq 'Retired') { $u.Note.Text = "Retired: $($t.Missing) Turn it off and apply to undo it."; $u.Note.Visibility = 'Visible' }
             else { $u.Note.Visibility = 'Collapsed' }
             if ($u.DetBorder.Visibility -eq 'Visible') { $u.DetBox.Text = $script:Details[$t.Id] }
             Update-Card $t.Id
