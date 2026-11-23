@@ -121,7 +121,9 @@ export function createFreePackStore(dir, { premiumStore = null } = {}) {
 export function createFreePackHandler({ db, config = {}, privateKey, store, fetchImpl = globalThis.fetch, now = () => Date.now() }) {
   const ipLimiter = createRateLimiter({ limit: config.freePackRatePerIp ?? 30, windowMs: 10 * 60 * 1000, now });
   const userLimiter = createRateLimiter({ limit: config.freePackRatePerUser ?? 20, windowMs: 60 * 60 * 1000, now });
-  const cacheMs = 10 * 60 * 1000;
+  // 6 h (was 10 min): RGF21 checks this at every start, so this saves a Discord round trip on most starts.
+  // The pack is free, watermarked for the account and PC, and runs out after 48 h anyway.
+  const cacheMs = 6 * 60 * 60 * 1000;
   const who = new Map();   // sha256(token) -> { id, until }
   const limited = (res, wait) => res.set('Retry-After', String(wait)).status(429).json({ error: 'rate_limited' });
   const log = (row) => { try { db.logPackFetch({ created_at: now(), ...row }); } catch (e) { console.error('[free-pack] log failed:', e.message); } };

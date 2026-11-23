@@ -32,7 +32,7 @@ namespace CaliTweaks.Launcher
 #if TESTV2
         public const string LauncherVersion = "1.1.1";   // test build only
 #else
-        public const string LauncherVersion = "1.2.1";
+        public const string LauncherVersion = "1.2.2";
 #endif
 #if TESTURL
         static readonly string VersionUrl = Environment.GetEnvironmentVariable("CALI_TEST_VERSION_URL");   // test build only
@@ -41,6 +41,10 @@ namespace CaliTweaks.Launcher
 #endif
         const string SiteUrl = "https://rgf21.com";
         const int CheckTimeoutMs = 6000;
+        const int CheckTimeoutWithLocalMs = 4000;   // 1.2.2: an installed copy can start anyway, so don't wait as long
+        const int CheckCacheMinutes = 10;           // 1.2.2: a start within 10 minutes of a check that found nothing new skips it
+        const int WaitForWindowMs = 25000;          // 1.2.2: the splash stays up until RGF21's own window shows (at most this long)
+        const string IconsVersion = "1.2.1";        // the launcher version whose icons RefreshIcons installs (re-run only when they change)
         const int DownloadTimeoutMs = 60000;
         const long MaxDownload = 64L * 1024 * 1024;
 
@@ -111,13 +115,16 @@ namespace CaliTweaks.Launcher
 
             string local = UpdateCore.EffectiveLocalVersion(AppDir);
             ReleaseInfo rel = null;
+            // 1.2.2: a check a few minutes ago found nothing new for this exact install - start right away.
+            bool skipCheck = !offline && !justUpdated && RecentCheckSaysUpToDate(local);
+            if (skipCheck) Log("version check skipped (checked in the last " + CheckCacheMinutes + " minutes)");
 
             while (true)
             {
-                if (!offline && rel == null)
+                if (!offline && !skipCheck && rel == null)
                 {
                     Status("Checking for updates...", -1);
-                    try { rel = UpdateCore.ParseRelease(UpdateCore.HttpGetString(VersionUrl, CheckTimeoutMs)); Log("server version " + rel.Version + " launcher " + rel.LauncherVersion); }
+                    try { rel = UpdateCore.ParseRelease(UpdateCore.HttpGetString(VersionUrl, local != null ? CheckTimeoutWithLocalMs : CheckTimeoutMs)); Log("server version " + rel.Version + " launcher " + rel.LauncherVersion); }
                     catch (Exception ex) { Log("version check failed: " + ex.Message); }
                 }
 
@@ -159,7 +166,7 @@ namespace CaliTweaks.Launcher
                 {
                     bool has = File.Exists(AppCmd);
                     var choice = PromptFail(has ? "Update couldn't finish" : "RGF21 could not be installed", FriendlyProblem(problem, has), has ? local : null);
-                    if (choice == PromptResult.Retry) { rel = null; ResetUi(); continue; }
+                    if (choice == PromptResult.Retry) { rel = null; skipCheck = false; ResetUi(); continue; }
                     if (!has) return 1;
                 }
                 else if (!File.Exists(AppCmd))
@@ -169,18 +176,76 @@ namespace CaliTweaks.Launcher
                         ? "RGF21 needs an internet connection the first time it starts. Could not get the app from " + SiteUrl + ". Check your internet connection and try again."
                         : "The download did not complete. Check your internet connection and try again.";
                     var choice = PromptFail(title, detail, null);
-                    if (choice == PromptResult.Retry) { rel = null; ResetUi(); continue; }
+                    if (choice == PromptResult.Retry) { rel = null; skipCheck = false; ResetUi(); continue; }
                     return 1;
                 }
 
+                if (problem == null && rel != null) RememberCheck(rel, local);
                 break;
             }
 
-            ShortcutOnFirstRun();
-            try { RefreshIcons(); } catch (Exception ex) { Log("icons: " + ex.Message); }
+            // 1.2.2: start the app first; the one-time shortcut/icon work runs while PowerShell loads it,
+            // and the splash stays up until the app's own window is on screen (no blank gap).
             SetIdle("Starting RGF21...");
             Status("Starting RGF21...", 100);
-            return LaunchApp();
+            Process app;
+            int code = LaunchApp(out app);
+            ShortcutOnFirstRun();
+            try { RefreshIcons(); } catch (Exception ex) { Log("icons: " + ex.Message); }
+            WaitForAppWindow(app);
+            return code;
+        }
+
+        // ---------------- Version check cache (1.2.2) ----------------
+        // last-check.txt: UTC ticks | server app version | server launcher version | installed app version
+        static string CheckCacheFile { get { return Path.Combine(BaseDir, "last-check.txt"); } }
+
+        static bool RecentCheckSaysUpToDate(string local)
+        {
+            try
+            {
+                if (local == null || !File.Exists(CheckCacheFile)) return false;
+                var p = File.ReadAllText(CheckCacheFile).Trim().Split('|');
+                if (p.Length != 4) return false;
+                long ticks;
+                if (!long.TryParse(p[0], NumberStyles.None, CultureInfo.InvariantCulture, out ticks)) return false;
+                var age = DateTime.UtcNow - new DateTime(ticks, DateTimeKind.Utc);
+                if (age < TimeSpan.Zero || age > TimeSpan.FromMinutes(CheckCacheMinutes)) return false;
+                if (p[3] != local) return false;                                   // the install changed since
+                if (UpdateCore.IsNewer(p[1], local)) return false;                 // an app update was waiting
+                if (UpdateCore.IsNewer(p[2], LauncherVersion)) return false;       // a launcher update was waiting
+                return true;
+            }
+            catch { return false; }
+        }
+
+        static void RememberCheck(ReleaseInfo rel, string local)
+        {
+            try
+            {
+                if (local == null || UpdateCore.IsNewer(rel.Version, local) || UpdateCore.IsNewer(rel.LauncherVersion, LauncherVersion)) { File.Delete(CheckCacheFile); return; }
+                File.WriteAllText(CheckCacheFile, DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture) + "|" + rel.Version + "|" + (rel.LauncherVersion ?? "") + "|" + local);
+            }
+            catch { }
+        }
+
+        static void WaitForAppWindow(Process app)
+        {
+            if (app == null) return;
+            try
+            {
+                var sw = Stopwatch.StartNew();
+                while (sw.ElapsedMilliseconds < WaitForWindowMs)
+                {
+                    app.Refresh();
+                    if (app.HasExited || app.MainWindowHandle != IntPtr.Zero) break;
+                    if (splash == null || splash.IsDisposed) break;
+                    Thread.Sleep(50);
+                }
+                Log("app window after " + sw.ElapsedMilliseconds + " ms");
+            }
+            catch { }
+            finally { try { app.Dispose(); } catch { } }
         }
 
         static string FriendlyProblem(string problem, bool hasCurrent)
@@ -202,6 +267,14 @@ namespace CaliTweaks.Launcher
 
         static int LaunchApp()
         {
+            Process p;
+            int code = LaunchApp(out p);
+            if (p != null) try { p.Dispose(); } catch { }
+            return code;
+        }
+
+        static int LaunchApp(out Process started)
+        {
             var ps = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
             if (!File.Exists(ps)) ps = "powershell.exe";
             var psi = new ProcessStartInfo(ps, UpdateCore.PowerShellArgs(AppCmd))
@@ -211,7 +284,7 @@ namespace CaliTweaks.Launcher
                 WorkingDirectory = AppDir,
             };
             psi.EnvironmentVariables["CALI_TWEAKS_LAUNCHER"] = InstalledExe;
-            Process.Start(psi);
+            started = Process.Start(psi);
             Log("launched app");
             return 0;
         }
@@ -302,7 +375,7 @@ namespace CaliTweaks.Launcher
         /// the legacy CaliTweaks.exe copy, and tells Explorer to reload the icons.</summary>
         static void RefreshIcons()
         {
-            var marker = Path.Combine(BaseDir, "icons-" + LauncherVersion + ".done");
+            var marker = Path.Combine(BaseDir, "icons-" + IconsVersion + ".done");   // 1.2.2: same icons as 1.2.1, don't redo it
             if (File.Exists(marker) || !File.Exists(InstalledExe)) return;
             var legacy = Path.Combine(BaseDir, "CaliTweaks.exe");
             if (File.Exists(legacy) && !string.Equals(Path.GetFullPath(Application.ExecutablePath), Path.GetFullPath(legacy), StringComparison.OrdinalIgnoreCase))

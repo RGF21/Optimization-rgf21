@@ -2,6 +2,11 @@
 @echo off
 set "SELF=%~f0"
 set "SELF=%SELF:'=''%"
+rem 4.4.3: not elevated yet - ask for admin here, before PowerShell reads the whole app (it used to read it twice).
+if /i not "%~1"=="/elevated" fltmc >nul 2>&1 || (
+  start "" powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command "try { Start-Process -FilePath '%SELF%' -ArgumentList '/elevated' -Verb RunAs -WindowStyle Hidden -ErrorAction Stop } catch { Add-Type -AssemblyName PresentationFramework; [void][Windows.MessageBox]::Show('RGF21 needs administrator rights to change Windows settings.' + [char]10 + [char]10 + $_.Exception.Message, 'RGF21') }"
+  exit /b
+)
 start "" powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command "& ([scriptblock]::Create([IO.File]::ReadAllText('%SELF%'))) '%SELF%'"
 exit /b
 #>
@@ -20,7 +25,7 @@ param([string]$SelfPath)
   nothing else and works on Windows 10 and 11. The first lines are a tiny
   launcher; everything after them is PowerShell.
 #>
-$AppVersion = '4.4.2'
+$AppVersion = '4.4.3'
 
 # Discord sign-in: the app only opens after you connect a Discord account.
 # Make an application at https://discord.com/developers/applications, add
@@ -100,12 +105,85 @@ if (-not $isAdmin) {
     return
 }
 
+# --- Startup work in the background (4.4.3) -----------------------------------------------------
+# While the rest of the app loads, background threads read the hardware facts the app needs (board
+# and disk serials for the hardware id, graphics cards, CPU maker, battery) and open the PowerShell
+# runspaces that the first download and the first PC check use, so none of it waits on the window.
+$script:HwProbe = $null
+try {
+    $hpPs = [powershell]::Create()
+    [void]$hpPs.AddScript({
+        $r = @{}
+        try { $r.Board = [string](@(Get-CimInstance Win32_BaseBoard -ErrorAction Stop) | Select-Object -First 1).SerialNumber; $r.BoardOk = $true } catch { }
+        try { $r.Vol = [string](Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$($env:SystemDrive)'" -ErrorAction Stop).VolumeSerialNumber; $r.VolOk = $true } catch { }
+        try { $r.Gpus = @(Get-CimInstance Win32_VideoController -ErrorAction Stop); $r.GpusOk = $true } catch { }
+        try { $r.CpuMfr = [string](@(Get-CimInstance Win32_Processor -ErrorAction Stop) | Select-Object -First 1).Manufacturer; $r.CpuOk = $true } catch { }
+        try { $r.Battery = [int]@(Get-CimInstance Win32_Battery -ErrorAction Stop).Count; $r.BatteryOk = $true } catch { }
+        $r
+    }.ToString())
+    $script:HwProbe = @{ PS = $hpPs; Handle = $hpPs.BeginInvoke(); Result = $null }
+} catch { $script:HwProbe = $null }
+# The probe's answer (waits for it the first time; @{} if it failed - callers then ask Windows directly).
+function Get-HwProbe {
+    $p = $script:HwProbe
+    if (-not $p) { return @{} }
+    if ($null -eq $p.Result) {
+        $r = $null
+        try {
+            if ($p.Handle.AsyncWaitHandle.WaitOne(15000)) { $r = @($p.PS.EndInvoke($p.Handle))[0]; $p.PS.Dispose() }
+        } catch { }
+        # (not $r.BaseObject: on a hashtable that reads the key 'BaseObject')
+        $p.Result = $(if ($r -is [hashtable]) { [hashtable]$r } else { @{} })
+    }
+    $p.Result
+}
+# Runspaces opened ahead of time on a background thread. Use-SpareRunspace returns it once open
+# (or $null if it failed - the caller then makes one the old way).
+function New-SpareRunspace([switch]$Sta) {
+    try { $rs = [runspacefactory]::CreateRunspace(); if ($Sta) { $rs.ApartmentState = 'STA' }; $rs.OpenAsync(); $rs } catch { $null }
+}
+function Use-SpareRunspace($Spare) {
+    if (-not $Spare) { return $null }
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    while (('BeforeOpen', 'Opening' -contains [string]$Spare.RunspaceStateInfo.State) -and $sw.ElapsedMilliseconds -lt 15000) { Start-Sleep -Milliseconds 5 }
+    if ([string]$Spare.RunspaceStateInfo.State -eq 'Opened') { return $Spare }
+    try { $Spare.Dispose() } catch { }
+    $null
+}
+$script:SpareFetchRs = New-SpareRunspace          # the free pack download
+$script:SpareJobRs   = New-SpareRunspace -Sta     # the first PC check
+
 # --- Engine --------------------------------------------------------------------------
 # Everything that reads or changes Windows lives here. The window loads it to get
 # the list of tweaks; a background runspace loads it again to do the real work,
 # so the window never freezes.
 $Engine = {
 $ErrorActionPreference = 'Stop'
+
+# 4.4.3: C# helpers are compiled once and kept as a DLL in Program Files (only admins can write
+# there), named by a hash of their source, so later starts load them in a few milliseconds instead
+# of running the C# compiler each time (about 0.3 to 1 second per helper). Any problem: compiled
+# in memory like before.
+function Add-RgfType([string]$Source, [string]$TypeName, [string[]]$References = @()) {
+    if ($TypeName -as [type]) { return }
+    try {
+        $sha = [Security.Cryptography.SHA256]::Create()
+        try { $key = ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes(('{0}|{1}|{2}|{3}' -f $Source, ($References -join ','), [Environment]::Version, [IntPtr]::Size)))) -replace '-', '').Substring(0, 24).ToLower() }
+        finally { $sha.Dispose() }
+        $dir = Join-Path $env:ProgramFiles 'cali tweaks\types'
+        $dll = Join-Path $dir (($TypeName -replace '[^A-Za-z0-9]', '_') + '-' + $key + '.dll')
+        if (-not (Test-Path -LiteralPath $dll)) {
+            if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+            $tmp = Join-Path $dir ('{0}-{1}.{2}-{3}.tmp.dll' -f ($TypeName -replace '[^A-Za-z0-9]', '_'), $key, [Diagnostics.Process]::GetCurrentProcess().Id, [Threading.Thread]::CurrentThread.ManagedThreadId)
+            if ($References.Count) { Add-Type -TypeDefinition $Source -OutputAssembly $tmp -OutputType Library -ReferencedAssemblies $References -ErrorAction Stop }
+            else { Add-Type -TypeDefinition $Source -OutputAssembly $tmp -OutputType Library -ErrorAction Stop }
+            try { Move-Item -LiteralPath $tmp -Destination $dll -Force -ErrorAction Stop } catch { if (Test-Path -LiteralPath $dll) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue } else { $dll = $tmp } }
+        }
+        if (-not ($TypeName -as [type])) { Add-Type -Path $dll -ErrorAction Stop }
+        if ($TypeName -as [type]) { return }
+    } catch { }
+    if ($References.Count) { Add-Type -TypeDefinition $Source -ReferencedAssemblies $References } else { Add-Type -TypeDefinition $Source }
+}
 
 $pol         = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows'
 $upol        = 'HKCU:\Software\Policies\Microsoft\Windows'
@@ -414,7 +492,7 @@ public static class CaliNv {
 }
 '@
 
-function Initialize-Native { if (-not ('CaliNative' -as [type])) { Add-Type -TypeDefinition $nativeCode } }
+function Initialize-Native { if (-not ('CaliNative' -as [type])) { Add-RgfType $nativeCode 'CaliNative' } }
 
 function Write-Log([string]$Message) {
     if ($sync -and $sync.Log) { $sync.Log.Enqueue($Message) } else { Write-Host $Message }
@@ -1488,29 +1566,40 @@ public static class CaliSensorResolver {
 
 # --- Window ----------------------------------------------------------------------------------
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+# 4.4.3: the window's three native helpers are one C# file (one compile instead of three), and it
+# comes from the type cache (Add-RgfType, defined in the engine), so normally nothing is compiled.
+try {
+    $fd = @($Engine.Ast.EndBlock.Statements | Where-Object { $_ -is [Management.Automation.Language.FunctionDefinitionAst] -and $_.Name -eq 'Add-RgfType' })[0]
+    if ($fd) { . ([scriptblock]::Create($fd.Extent.Text)) }
+} catch { }
+#   Dwm   - dark title bar, rounded corners and the app's own taskbar button
+#   Proc  - freeze/unfreeze a process (every thread) for the gaming-session feature. Suspending is
+#           cleaner than closing: the app picks up exactly where it was when the game ends.
+#   Power - Windows Power Mode overlay (the performance slider): read and set it. Instant and fully
+#           reversible - it only changes the live power mode, never the saved power plan. (Laptop power page.)
+$caliWindowCs = @'
+using System;
+using System.Runtime.InteropServices;
+namespace Cali {
+    public static class Dwm {
+        [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+        [DllImport("shell32.dll")] public static extern int SetCurrentProcessExplicitAppUserModelID([MarshalAs(UnmanagedType.LPWStr)] string id);
+    }
+    public static class Proc {
+        [DllImport("ntdll.dll")] public static extern uint NtSuspendProcess(IntPtr h);
+        [DllImport("ntdll.dll")] public static extern uint NtResumeProcess(IntPtr h);
+        [DllImport("kernel32.dll")] public static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+        [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h);
+    }
+    public static class Power {
+        [DllImport("powrprof.dll")] public static extern uint PowerGetEffectiveOverlayScheme(out System.Guid id);
+        [DllImport("powrprof.dll")] public static extern uint PowerSetActiveOverlayScheme(System.Guid id);
+    }
+}
+'@
 if (-not ('Cali.Dwm' -as [type])) {
-    Add-Type -Namespace Cali -Name Dwm -MemberDefinition @'
-[DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
-[DllImport("shell32.dll")] public static extern int SetCurrentProcessExplicitAppUserModelID([MarshalAs(UnmanagedType.LPWStr)] string id);
-'@
-}
-# Freeze/unfreeze a process (every thread) for the gaming-session feature. Suspending is cleaner
-# than closing: the app picks up exactly where it was when the game ends.
-if (-not ('Cali.Proc' -as [type])) {
-    Add-Type -Namespace Cali -Name Proc -MemberDefinition @'
-[DllImport("ntdll.dll")] public static extern uint NtSuspendProcess(IntPtr h);
-[DllImport("ntdll.dll")] public static extern uint NtResumeProcess(IntPtr h);
-[DllImport("kernel32.dll")] public static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
-[DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h);
-'@
-}
-# Windows Power Mode overlay (the performance slider): read and set it. Instant and fully
-# reversible - it only changes the live power mode, never the saved power plan. (Laptop power page.)
-if (-not ('Cali.Power' -as [type])) {
-    Add-Type -Namespace Cali -Name Power -MemberDefinition @'
-[DllImport("powrprof.dll")] public static extern uint PowerGetEffectiveOverlayScheme(out System.Guid id);
-[DllImport("powrprof.dll")] public static extern uint PowerSetActiveOverlayScheme(System.Guid id);
-'@
+    if (Get-Command Add-RgfType -ErrorAction SilentlyContinue) { Add-RgfType $caliWindowCs 'Cali.Dwm' }
+    else { Add-Type -TypeDefinition $caliWindowCs }
 }
 # The app runs inside powershell.exe: give it its own taskbar button, so it shows its own icon.
 try { [void][Cali.Dwm]::SetCurrentProcessExplicitAppUserModelID('CaliTweaks.App') } catch { }
@@ -1875,8 +1964,11 @@ function Get-Hwid {
     if ($script:HwidCache) { return $script:HwidCache }
     $guid = ''; $board = ''; $vol = ''
     try { $guid = [string](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Cryptography' -Name MachineGuid -ErrorAction Stop).MachineGuid } catch { }
-    try { $board = [string](@(Get-CimInstance Win32_BaseBoard -ErrorAction Stop) | Select-Object -First 1).SerialNumber } catch { }
-    try { $vol = [string](Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$($env:SystemDrive)'" -ErrorAction Stop).VolumeSerialNumber } catch { }
+    $hp = Get-HwProbe   # 4.4.3: read on a background thread at start; same queries, asked again here if that failed
+    if ($hp.BoardOk) { $board = [string]$hp.Board }
+    else { try { $board = [string](@(Get-CimInstance Win32_BaseBoard -ErrorAction Stop) | Select-Object -First 1).SerialNumber } catch { } }
+    if ($hp.VolOk) { $vol = [string]$hp.Vol }
+    else { try { $vol = [string](Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$($env:SystemDrive)'" -ErrorAction Stop).VolumeSerialNumber } catch { } }
     if (-not $guid -and -not $board -and -not $vol) { $guid = "$env:COMPUTERNAME|$env:PROCESSOR_IDENTIFIER" }
     $raw = '{0}|{1}|{2}|{3}' -f $HwidSalt, $guid.Trim().ToLower(), $board.Trim().ToLower(), $vol.Trim().ToLower()
     $sha = [Security.Cryptography.SHA256]::Create()
@@ -1983,18 +2075,23 @@ $script:PremiumCheckScript = {
     $out
 }
 
-function Start-PremiumCheck([scriptblock]$Then = $null) {
+# -Early (4.4.3): starts the request while the app is still loading; its answer is used once the window
+# is up (the next Start-PremiumCheck, from the window's Loaded event, starts polling for it).
+function Start-PremiumCheck([scriptblock]$Then = $null, [switch]$Early) {
     if (-not $PremiumApiUrl -or -not $script:DiscordToken) { return }
-    if ($script:PremCheck) { if ($Then) { $script:PremCheck.Then = $Then }; return }   # one at a time
-    $ps = [powershell]::Create()
-    [void]$ps.AddScript($script:PremiumCheckScript.ToString()).AddArgument($script:DiscordToken).AddArgument($PremiumApiUrl).AddArgument((Get-Hwid))
-    $script:PremCheck = @{ PS = $ps; Handle = $ps.BeginInvoke(); Then = $Then }
+    if ($script:PremCheck) { if ($Then) { $script:PremCheck.Then = $Then } }   # one at a time
+    else {
+        $ps = [powershell]::Create()
+        [void]$ps.AddScript($script:PremiumCheckScript.ToString()).AddArgument($script:DiscordToken).AddArgument($PremiumApiUrl).AddArgument((Get-Hwid))
+        $script:PremCheck = @{ PS = $ps; Handle = $ps.BeginInvoke(); Then = $Then }
+    }
+    if ($Early) { return }
     if (-not $script:PremPoll) {
         $script:PremPoll = New-Object Windows.Threading.DispatcherTimer
-        $script:PremPoll.Interval = [TimeSpan]::FromMilliseconds(250)
+        $script:PremPoll.Interval = [TimeSpan]::FromMilliseconds(100)
         $script:PremPoll.Add_Tick({ Complete-PremiumCheck })
     }
-    $script:PremPoll.Start()
+    if (-not $script:PremPoll.IsEnabled) { $script:PremPoll.Start() }
 }
 
 function Complete-PremiumCheck {
@@ -2006,9 +2103,10 @@ function Complete-PremiumCheck {
     $before = $script:IsPremium
     Set-PremiumResult $res
     if ($res -and $res.State -eq 'ok' -and $script:DiscordPremium -and -not $script:PackLoaded) { Start-PackFetch }
+    if (-not $script:PackFetch) { Start-InitialDetect }   # no Premium pack coming: the first PC check needn't wait
     Update-PremiumUi
     # Premium just turned on/off: redraw the page so locked pages open (or lock) right away.
-    if ($before -ne $script:IsPremium -and $script:CardsReady -and $script:Page -and -not $script:SearchActive) { Show-Page $script:Page }
+    if ($before -ne $script:IsPremium -and $script:CardQueue -and $script:Page -and -not $script:SearchActive) { Show-Page $script:Page }
     if ($c.Then) { & $c.Then $res }
 }
 
@@ -2137,26 +2235,33 @@ $script:SecureFetchScript = {
 }
 
 # Polls a background fetch from the UI thread; runs $Done with its result on completion.
-function Start-SecureFetch([string]$Url, [string]$Auth, [hashtable]$Fields, [scriptblock]$Done) {
+# 4.4.3: optional $Runspace (one opened ahead of time) and a 50 ms poll instead of 250 ms.
+function Start-SecureFetch([string]$Url, [string]$Auth, [hashtable]$Fields, [scriptblock]$Done, $Runspace = $null) {
     $ps = [powershell]::Create()
+    if ($Runspace) { $ps.Runspace = $Runspace }
     [void]$ps.AddScript($script:SecureFetchScript.ToString()).AddArgument($Url).AddArgument($Auth).AddArgument($Fields).AddArgument((Get-Hwid))
-    $job = @{ PS = $ps; Handle = $ps.BeginInvoke(); Done = $Done }
+    $job = @{ PS = $ps; RS = $Runspace; Handle = $ps.BeginInvoke(); Done = $Done; Finished = $false }
     $t = New-Object Windows.Threading.DispatcherTimer
-    $t.Interval = [TimeSpan]::FromMilliseconds(250)
+    $t.Interval = [TimeSpan]::FromMilliseconds(50)
     $job.Timer = $t
     $t.Tag = $job
     $t.Add_Tick({
         param($s)
-        $j = $s.Tag
-        if (-not $j.Handle.IsCompleted) { return }
-        $s.Stop()
-        $res = $null
-        try { $res = $j.PS.EndInvoke($j.Handle) | Select-Object -First 1 } catch { $res = @{ State = 'error'; Error = $_.Exception.Message } } finally { $j.PS.Dispose() }
-        if (-not $res) { $res = @{ State = 'error'; Error = 'No answer.' } }
-        & $j.Done $res
+        if ($s.Tag.Handle.IsCompleted) { Complete-SecureFetch $s.Tag }
     })
     $t.Start()
     $job
+}
+# Hands a finished fetch to its Done block (once). Also called directly when the answer is already there.
+function Complete-SecureFetch($j) {
+    if ($j.Finished) { return }
+    $j.Finished = $true
+    $j.Timer.Stop()
+    $res = $null
+    try { $res = $j.PS.EndInvoke($j.Handle) | Select-Object -First 1 } catch { $res = @{ State = 'error'; Error = $_.Exception.Message } }
+    finally { $j.PS.Dispose(); if ($j.RS) { try { $j.RS.Dispose() } catch { } } }
+    if (-not $res) { $res = @{ State = 'error'; Error = 'No answer.' } }
+    & $j.Done $res
 }
 
 # 4.4.2: a retired tweak (Section 'Retired') stays in the packs only so people who applied it can undo it.
@@ -2193,8 +2298,9 @@ function Complete-PackFetch($r) {
         Write-UiLog 'Premium needs an internet connection - could not reach the server.'
     }
     $r = $null
+    Start-InitialDetect   # if it was still waiting for the pack (no-op otherwise)
     Update-PremiumUi
-    if ($script:CardsReady -and $script:Page -and -not $script:SearchActive) { Show-Page $script:Page }
+    if ($script:CardQueue -and $script:Page -and -not $script:SearchActive) { Show-Page $script:Page }
 }
 
 # Loads a decrypted pack: checks it is for this PC and account, defines its code, adds its switches.
@@ -2210,22 +2316,27 @@ function Import-PremiumPack([string]$Plain) {
     $script:PackTweaks = @(([string]$p.tweaks | ConvertFrom-Json).tweaks)
     $script:Pack = @{ Engine = [string]$p.engine; TweaksJson = [string]$p.tweaks; Functions = $names; Exp = [long]$p.exp; Id = [string]$p.fetchId; Version = [string]$p.packVersion }
     $new = Select-PcTweaks @(Get-PremiumTweaks)
-    foreach ($t in $new) { New-TweakCard $t }
+    # 4.4.3: while the startup cards are still being built, these join that queue (no freeze).
+    if ($script:CardQueue -and -not $script:CardsReady) { foreach ($t in $new) { $script:CardQueue.Enqueue($t) } }
+    else { foreach ($t in $new) { New-TweakCard $t } }
     $script:PremiumIds = @($new | ForEach-Object { $_.Id })
     $script:Tweaks = @($script:Tweaks | Where-Object { $script:PremiumIds -notcontains $_.Id }) + @($new)
     try { $script:FnValueDefs = @(Get-FnValueDefs) } catch { $script:FnValueDefs = @() }
     $script:PackLoaded = $true; $script:PackState = 'ready'
-    Save-UndoCache   # offline undo also covers the Premium switches
+    $script:UndoCacheDirty = $true   # offline undo also covers the Premium switches (written after the PC check below)
     $script:PremiumConfirmedAt = Get-Date
     Set-IsPremium
     try { $SearchHint.Text = "Search $(@($script:Tweaks | Where-Object { $_.Kind -ne 'startup' -and $_.Section -ne 'Retired' }).Count) tweaks" } catch { }
     Write-UiLog "Premium loaded: $($new.Count) Premium tweaks and every Premium page are ready."
     # Read the state of the new switches: the first PC check does it if it hasn't started yet.
-    if ($script:CardsReady) { if ($script:Job) { $script:DetectAfterJob = $true } else { Start-Work 'detect' } }
+    if ($script:InitialDetectPending) { Start-InitialDetect }
+    elseif ($script:Job) { $script:DetectAfterJob = $true }
+    else { Start-Work 'detect' }
 }
 
 # Drops the pack from memory: Premium ended, the PC doesn't match, or the server said no.
 function Remove-PremiumPack([string]$Why = '', [switch]$Quiet) {
+    Complete-CardBuild   # 4.4.3: no Premium card may still be waiting to be built
     if ($script:SessionActive) { try { Stop-GameSession } catch { } }
     if ($script:FpsCapturing) { try { Stop-FpsCapture } catch { } }
     $ids = @($script:PremiumIds)
@@ -2239,7 +2350,7 @@ function Remove-PremiumPack([string]$Why = '', [switch]$Quiet) {
         Set-IsPremium
         Write-UiLog ('Premium content unloaded' + $(if ($Why) { " ($Why)." } else { '.' }))
         try { $SearchHint.Text = "Search $(@($script:Tweaks | Where-Object { $_.Kind -ne 'startup' -and $_.Section -ne 'Retired' }).Count) tweaks"; Update-Counts; Update-Pending } catch { }
-        if ($script:CardsReady -and $script:Page -and -not $script:SearchActive) { Show-Page $script:Page }
+        if ($script:CardQueue -and $script:Page -and -not $script:SearchActive) { Show-Page $script:Page }
     }
 }
 
@@ -2773,6 +2884,8 @@ function Open-FreePack([string]$Plain) {
 # What it takes to turn every RGF21 switch OFF: registry names with their defaults (the exact originals
 # are in originals.json), service defaults, task names, power defaults, and the revert code with the
 # helpers it calls. Encrypted for this Windows user (DPAPI). Never the apply code of a tweak.
+# The undo-list code, also loaded by the background runspace that writes it (4.4.3).
+$UndoCacheCode = {
 function ConvertTo-UndoValue($v) {
     if ($null -eq $v) { return $null }
     if ($v -is [scriptblock]) { return @{ '$ps' = $v.ToString() } }
@@ -2823,19 +2936,59 @@ function Get-UndoHelpers([string]$Code, [string]$Wanted) {
     }
     (@($order | Where-Object { $want.Contains($_) } | ForEach-Object { $chunks[$_].ToString().TrimEnd() }) -join "`n`n")
 }
-function Save-UndoCache {
+# Writes the list. $Code = the pack code the revert helpers come from (free pack + Premium pack).
+function Save-UndoCacheNow([string]$Code, [string]$App, [string]$File) {
     try {
+        Add-Type -AssemblyName System.Security
         $items = @(foreach ($t in @(Get-Tweaks)) { if ($t -and $t.Kind -ne 'startup') { $u = ConvertTo-UndoItem $t; if ($u) { $u } } })
-        $code = [string]$script:FreePack.Engine
-        if ($script:Pack -and $script:Pack.Engine) { $code += "`n" + [string]$script:Pack.Engine }
-        $json = @{ v = 1; app = $AppVersion; at = (Get-Date).ToString('o'); items = $items } | ConvertTo-Json -Depth 12 -Compress
-        $helpers = Get-UndoHelpers $code $json
-        $all = @{ v = 1; app = $AppVersion; at = (Get-Date).ToString('o'); items = $items; helpers = $helpers } | ConvertTo-Json -Depth 12 -Compress
+        $json = @{ v = 1; app = $App; at = (Get-Date).ToString('o'); items = $items } | ConvertTo-Json -Depth 12 -Compress
+        $helpers = Get-UndoHelpers $Code $json
+        $all = @{ v = 1; app = $App; at = (Get-Date).ToString('o'); items = $items; helpers = $helpers } | ConvertTo-Json -Depth 12 -Compress
         $bytes = [Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes($all), [Text.Encoding]::UTF8.GetBytes('RGF21-undo'), 'CurrentUser')
-        $dir = Split-Path $undoCacheFile -Parent
+        $dir = Split-Path $File -Parent
         if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Force $dir | Out-Null }
-        [IO.File]::WriteAllBytes($undoCacheFile, $bytes)
+        [IO.File]::WriteAllBytes($File, $bytes)
     } catch { }
+}
+}
+. $UndoCacheCode
+
+# 4.4.3: the list used to be built on the window thread before the window opened (it reads every
+# switch's registry entries, some of them by scanning devices). Now it is built on a background
+# runspace after the PC check (which has read the same things), and again when the Premium pack loads.
+$script:UndoCacheDirty = $false
+$script:UndoSave = $null
+$script:UndoSaveScript = {
+    param($EngineText, $PackCode, $PackTweaksJson, $UndoCode, $Code, $App, $File)
+    . ([scriptblock]::Create($EngineText))
+    if ($PackCode) { $null = Import-PackCode $PackCode }
+    if ($PackTweaksJson) { $script:PackTweaks = @(($PackTweaksJson | ConvertFrom-Json).tweaks) }
+    . ([scriptblock]::Create($UndoCode))
+    Save-UndoCacheNow $Code $App $File
+}
+function Save-UndoCache {
+    $script:UndoCacheDirty = $false
+    if ($script:UndoSave) { $script:UndoCacheDirty = $true; return }   # one at a time; runs again when it ends
+    try {
+        $code = [string]$script:FreePack.Engine
+        $packCode = ''; $packTweaks = ''
+        if ($script:Pack -and $script:Pack.Engine) { $code += "`n" + [string]$script:Pack.Engine; $packCode = [string]$script:Pack.Engine; $packTweaks = [string]$script:Pack.TweaksJson }
+        $ps = [powershell]::Create()
+        [void]$ps.AddScript($script:UndoSaveScript.ToString()).AddArgument($script:EngineText).AddArgument($packCode).AddArgument($packTweaks).AddArgument($UndoCacheCode.ToString()).AddArgument($code).AddArgument($AppVersion).AddArgument($undoCacheFile)
+        $script:UndoSave = @{ PS = $ps; Handle = $ps.BeginInvoke() }
+        $t = New-Object Windows.Threading.DispatcherTimer
+        $t.Interval = [TimeSpan]::FromMilliseconds(500)
+        $t.Add_Tick({
+            param($s)
+            $j = $script:UndoSave
+            if ($j -and -not $j.Handle.IsCompleted) { return }
+            $s.Stop()
+            if ($j) { try { [void]$j.PS.EndInvoke($j.Handle) } catch { } finally { $j.PS.Dispose() } }
+            $script:UndoSave = $null
+            if ($script:UndoCacheDirty) { Save-UndoCache }
+        })
+        $t.Start()
+    } catch { $script:UndoSave = $null }
 }
 function Read-UndoCache {
     try {
@@ -2846,6 +2999,19 @@ function Read-UndoCache {
 
 # --- The loading window (and the offline screen) ---------------------------------------------------
 function Show-FreePackLoader {
+    # 4.4.3: the download starts before the loading window is built (on a runspace opened at start),
+    # and when the answer is there within about half a second the loading window is skipped.
+    $st = @{ Fetch = $null; Undo = $null; Relogin = $false; Early = $null; Shown = $false }
+    $st.Fetch = Start-SecureFetch $FreePackUrl '' @{ accessToken = $script:DiscordToken; app = $AppVersion } {
+        param($r)
+        $st.Fetch = $null
+        if ($st.Shown) { & $st.OnResult $r } else { $st.Early = $r }
+    } (Use-SpareRunspace $script:SpareFetchRs)
+    $script:SpareFetchRs = $null
+    if ($st.Fetch.Handle.AsyncWaitHandle.WaitOne(600)) { Complete-SecureFetch $st.Fetch }
+    if ($st.Early -and $st.Early.State -eq 'ok') {
+        try { $script:FreePack = Open-FreePack ([string]$st.Early.Plain); return } catch { }   # a failed check shows its error in the window below
+    }
     $loaderXamlText = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -2956,7 +3122,6 @@ function Show-FreePackLoader {
     $ui = @{}
     foreach ($n in 'SpinBox', 'SpinArc', 'IconBox', 'IconGlyph', 'LoaderTitle', 'LoaderText', 'Actions', 'RetryBtn', 'UndoBtn', 'LoaderVersion', 'RestoreLink', 'StatusLink', 'QuitLink') { $ui[$n] = $w.FindName($n) }
     $ui.LoaderVersion.Text = "RGF21 v$AppVersion"
-    $st = @{ Fetch = $null; Undo = $null; Relogin = $false }
     $spin = New-Object Windows.Media.Animation.DoubleAnimation ([double]0), ([double]360), (New-Object Windows.Duration ([TimeSpan]::FromMilliseconds(900)))
     $spin.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever
     $show = {
@@ -2971,24 +3136,29 @@ function Show-FreePackLoader {
         $ui.LoaderTitle.Text = $Title; $ui.LoaderText.Text = $Text
         $ui.Actions.Visibility = $(if ($busy) { 'Collapsed' } else { 'Visible' })
     }
+    # What to do with the answer (4.4.3: also used for an answer that came before the window).
+    $st.OnResult = {
+        param($r)
+        if ($r.State -eq 'ok') {
+            try { $script:FreePack = Open-FreePack ([string]$r.Plain); $w.Close(); return }
+            catch { Send-BugReport 'Free pack' 'security check' $_.Exception.Message $_.ScriptStackTrace; & $show 'error' 'Security check failed' "The download from rgf21.com didn't pass RGF21's security check, so it wasn't used. Try again in a moment; if it keeps happening, get help in our Discord."; return }
+        }
+        $st.Relogin = ($r.State -eq 'denied' -and @('invalid_token', 'no_token') -contains [string]$r.Error)
+        $ui.RetryBtn.Content = $(if ($st.Relogin) { 'Sign in again' } else { 'Try again' })
+        switch ($r.State) {
+            'offline' { & $show 'error' "Can't reach RGF21" 'RGF21 loads its tweaks from rgf21.com each time it starts, so it needs an internet connection. Check your connection, then try again.' }
+            'limited' { & $show 'error' 'Too many tries' 'RGF21 was opened too often in a short time. Wait a minute, then try again.' }
+            'denied'  { if ($st.Relogin) { & $show 'error' 'Sign in again' 'Your Discord sign-in has run out or was removed. Sign in again to keep using RGF21.' }
+                        else { & $show 'error' "RGF21 couldn't load" "The server refused this PC ($($r.Error)). Try again, or get help in our Discord." } }
+            default   { Send-BugReport 'Free pack' 'download' ("Server error {0} {1}" -f $r.Code, $r.Error); & $show 'error' "RGF21 couldn't load" "Something went wrong on our side ($($r.Code) $($r.Error)). Try again in a moment." }
+        }
+    }
     $startFetch = {
         & $show 'busy' 'Loading RGF21' 'Getting your tweaks from rgf21.com...'
         $st.Fetch = Start-SecureFetch $FreePackUrl '' @{ accessToken = $script:DiscordToken; app = $AppVersion } {
             param($r)
             $st.Fetch = $null
-            if ($r.State -eq 'ok') {
-                try { $script:FreePack = Open-FreePack ([string]$r.Plain); $w.Close(); return }
-                catch { Send-BugReport 'Free pack' 'security check' $_.Exception.Message $_.ScriptStackTrace; & $show 'error' 'Security check failed' "The download from rgf21.com didn't pass RGF21's security check, so it wasn't used. Try again in a moment; if it keeps happening, get help in our Discord."; return }
-            }
-            $st.Relogin = ($r.State -eq 'denied' -and @('invalid_token', 'no_token') -contains [string]$r.Error)
-            $ui.RetryBtn.Content = $(if ($st.Relogin) { 'Sign in again' } else { 'Try again' })
-            switch ($r.State) {
-                'offline' { & $show 'error' "Can't reach RGF21" 'RGF21 loads its tweaks from rgf21.com each time it starts, so it needs an internet connection. Check your connection, then try again.' }
-                'limited' { & $show 'error' 'Too many tries' 'RGF21 was opened too often in a short time. Wait a minute, then try again.' }
-                'denied'  { if ($st.Relogin) { & $show 'error' 'Sign in again' 'Your Discord sign-in has run out or was removed. Sign in again to keep using RGF21.' }
-                            else { & $show 'error' "RGF21 couldn't load" "The server refused this PC ($($r.Error)). Try again, or get help in our Discord." } }
-                default   { Send-BugReport 'Free pack' 'download' ("Server error {0} {1}" -f $r.Code, $r.Error); & $show 'error' "RGF21 couldn't load" "Something went wrong on our side ($($r.Code) $($r.Error)). Try again in a moment." }
-            }
+            & $st.OnResult $r
         }
     }
     $ui.RetryBtn.Add_Click({
@@ -3038,25 +3208,35 @@ function Show-FreePackLoader {
     $ui.RestoreLink.Add_Click({ try { Start-Process "$env:SystemRoot\System32\rstrui.exe" } catch { } })
     $ui.StatusLink.Add_Click({ try { Start-Process 'https://rgf21.com/support' } catch { } })
     $ui.QuitLink.Add_Click({ $w.Close() })
-    $w.Add_ContentRendered({ & $startFetch })
+    $w.Add_ContentRendered({
+        $st.Shown = $true
+        if ($st.Early) { $r = $st.Early; $st.Early = $null; & $st.OnResult $r }
+        elseif (-not $st.Fetch) { & $startFetch }
+    })
+    & $show 'busy' 'Loading RGF21' 'Getting your tweaks from rgf21.com...'
     [void]$w.ShowDialog()
 }
 function Brush2([string]$Hex) { [Windows.Media.BrushConverter]::new().ConvertFromString($Hex) }
 
 if (-not $FreePackUrl) { [void][Windows.MessageBox]::Show('This copy of RGF21 has no server address. Download it again from rgf21.com.', 'RGF21'); return }
+Start-PremiumCheck -Early   # 4.4.3: ask the bot about Premium while the tweaks download (answer used once the window is up)
 Show-FreePackLoader
 if (-not $script:FreePack) { return }   # quit, offline or signed out: the main window never opens without the pack
 $script:EngineText = $Engine.ToString() + "`n" + $script:FreePack.Engine
-. ([scriptblock]::Create($script:EngineText))
+# 4.4.3: the app's own engine is already parsed ($Engine): only the free pack's code is parsed here.
+. $Engine
+. ([scriptblock]::Create([string]$script:FreePack.Engine))
 
-$gpuList = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue)
-$CpuVendor = switch -Regex ([string](@(Get-CimInstance Win32_Processor -ErrorAction SilentlyContinue) | Select-Object -First 1).Manufacturer) { 'Intel' { 'Intel' } 'AMD' { 'AMD' } default { '' } }
+$hp = Get-HwProbe   # 4.4.3: read on a background thread while the app started (same queries)
+$gpuList = @(if ($hp.GpusOk) { $hp.Gpus } else { Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue })
+$cpuMfr = $(if ($hp.CpuOk) { [string]$hp.CpuMfr } else { [string](@(Get-CimInstance Win32_Processor -ErrorAction SilentlyContinue) | Select-Object -First 1).Manufacturer })
+$CpuVendor = switch -Regex ($cpuMfr) { 'Intel' { 'Intel' } 'AMD' { 'AMD' } default { '' } }
 $HasNvidia = [bool]($gpuList | Where-Object Name -match 'NVIDIA')
 $HasAmd = [bool]($gpuList | Where-Object { Test-AmdGpu $_ })
 $HasFortnite = Test-Path -LiteralPath $fortniteIni
-$IsLaptop = ([int]@(Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue).Count -gt 0)
+$IsLaptop = $(if ($hp.BatteryOk) { [int]$hp.Battery -gt 0 } else { ([int]@(Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue).Count -gt 0) })
 $script:Tweaks = Select-PcTweaks @(Get-Tweaks)   # free tweaks; Premium ones are added when the pack loads
-Save-UndoCache   # revert-only list for offline undo (encrypted for this Windows user)
+$script:UndoCacheDirty = $true   # revert-only list for offline undo (encrypted for this Windows user): written in the background after the first PC check
 $script:FnValueDefs = @()   # Fortnite values come with the Premium pack
 $ErrorActionPreference = 'Continue'   # the engine sets Stop; the window must never die on a stray error
 
@@ -4052,13 +4232,12 @@ function Start-Intro {
     $t.Interval = [TimeSpan]::FromMilliseconds(800)
     $t.Add_Tick({ param($s) $s.Stop(); $IntroText.Text = T 'Loading your PC...' })
     $t.Start()
-    # The intro covers the app while the tweak cards are built: it stays for at least 1.4 s
-    # and then leaves as soon as they are ready.
+    # 4.4.3: the intro is a short welcome (0.45 s), no longer a wait: the tweak cards keep being built
+    # in the background after it leaves, and any page that needs them finishes them first.
     $t2 = New-Object Windows.Threading.DispatcherTimer
-    $t2.Interval = [TimeSpan]::FromMilliseconds(1400)
+    $t2.Interval = [TimeSpan]::FromMilliseconds(450)
     $t2.Add_Tick({
         param($s)
-        if (-not $script:CardsReady) { $s.Interval = [TimeSpan]::FromMilliseconds(100); return }
         $s.Stop(); Hide-Intro
     })
     $t2.Start()
@@ -4421,6 +4600,7 @@ function Switch-Details([string]$Id) {
 
 function Update-Card([string]$Id) {
     $u = $script:Ui[$Id]
+    if (-not $u) { return }   # card not built yet (4.4.3: they're built in the background at start)
     $state = $script:State[$Id]
     if ($u.Rec) { $u.Rec.Visibility = $(if ($script:Rec[$Id] -and $null -ne $state) { 'Visible' } else { 'Collapsed' }) }
     $isPending = ($null -ne $state) -and ([bool]$u.Check.IsChecked -ne [bool]$state)
@@ -4440,7 +4620,7 @@ function Get-PendingChanges {
     $changes = @{}
     foreach ($t in $Tweaks) {
         $s = $script:State[$t.Id]
-        if ($null -eq $s) { continue }
+        if ($null -eq $s -or -not $script:Ui[$t.Id]) { continue }
         $c = [bool]$script:Ui[$t.Id].Check.IsChecked
         if ($c -ne [bool]$s) { $changes[$t.Id] = $c }
     }
@@ -4717,7 +4897,15 @@ function Set-MonitorWant([string]$Want) {
 
 function Set-MonitorActive([bool]$On) {
     if ($On) {
-        Start-MonitorProcess
+        if ($script:MonReady) { Start-MonitorProcess }
+        elseif (-not $script:MonStartTimer) {
+            # 4.4.3: the sensor process (another PowerShell plus the sensor library) starts 2 s after the
+            # window opens, so it doesn't compete with the app's own start.
+            $script:MonStartTimer = New-Object Windows.Threading.DispatcherTimer
+            $script:MonStartTimer.Interval = [TimeSpan]::FromSeconds(2)
+            $script:MonStartTimer.Add_Tick({ param($s) $s.Stop(); $script:MonReady = $true; if ($script:MonWant -eq '1') { Start-MonitorProcess } })
+            $script:MonStartTimer.Start()
+        }
         Set-MonitorWant '1'
         if (-not $script:MonUiTimer) {
             $script:MonUiTimer = New-Object Windows.Threading.DispatcherTimer
@@ -6532,6 +6720,7 @@ function Add-PackPageContent([string]$Fn) {
 }
 
 function Show-Page([string]$Id) {
+    if ($Id -ne 'Overview') { Complete-CardBuild }   # 4.4.3: cards may still be building (the Overview doesn't use them)
     Set-MonitorActive $false   # pause the live monitor; the Overview re-arms it
     # Premium gate: locked pages show the unlock screen instead of their content.
     $gate = $Pages | Where-Object { $_.Id -eq $Id } | Select-Object -First 1
@@ -6593,6 +6782,7 @@ function Show-Page([string]$Id) {
 }
 
 function Show-Search([string]$Query) {
+    Complete-CardBuild
     $PageIcon.Text = [string][char]0xE721
     $PageTitle.Text = 'Search'
     $HeaderActions.Children.Clear()
@@ -7376,10 +7566,16 @@ function Start-Work([string]$Mode, [hashtable]$Changes = @{}, [bool]$RestorePoin
     $sync.GameGpuReady = $false
     $sync.Done    = $false
     $script:LastJobMessage = ''
-    $rs = [runspacefactory]::CreateRunspace()
-    $rs.ApartmentState = 'STA'
-    $rs.Open()
+    # 4.4.3: a runspace opened ahead of time on a background thread (opening one takes a moment).
+    $rs = Use-SpareRunspace $script:SpareJobRs
+    $script:SpareJobRs = $null
+    if (-not $rs) {
+        $rs = [runspacefactory]::CreateRunspace()
+        $rs.ApartmentState = 'STA'
+        $rs.Open()
+    }
     $rs.SessionStateProxy.SetVariable('sync', $sync)
+    $script:SpareJobRs = New-SpareRunspace -Sta   # ready for the next job
     $ps = [powershell]::Create()
     $ps.Runspace = $rs
     # The Premium pack goes to the job in memory only (as text), never through a file.
@@ -7422,6 +7618,7 @@ function Complete-Work {
         if ($sync.Report) { $script:Report = $sync.Report }
         foreach ($it in $InstallItems) { if ($sync.Install.ContainsKey($it.Id)) { $script:Install[$it.Id] = [bool]$sync.Install[$it.Id] } }
         Update-Counts
+        if ($script:UndoCacheDirty) { Save-UndoCache }   # 4.4.3: the offline undo list, written in the background
     }
     if ($sync.NetTest) { $script:NetTest = $sync.NetTest }
     if ($sync.PackData) { foreach ($k in @($sync.PackData.Keys)) { $script:PackData[$k] = $sync.PackData[$k] } }
@@ -7725,13 +7922,14 @@ $timer.Add_Tick({
         }
         else { $StatusText.Text = "$what..." }
         if ($script:ApplyLoadingActive) { Update-ApplyLoading }
-        if ($sync.Done) { Complete-Work; if ($script:DetectAfterJob -and -not $script:Job) { $script:DetectAfterJob = $false; Start-Work 'detect' } }
+        if ($sync.Done) { Complete-CardBuild; Complete-Work; if ($script:DetectAfterJob -and -not $script:Job) { $script:DetectAfterJob = $false; Start-Work 'detect' } }
     }
 })
 
 # --- Actions ---------------------------------------------------------------------------------------------
 # Selects tweaks that match $Want; only on page $Cat when given, otherwise everywhere.
 function Set-Preset([scriptblock]$Want, [string]$Cat = '') {
+    Complete-CardBuild
     $count = 0
     foreach ($t in $Tweaks) {
         if ($t.Kind -eq 'startup' -or $null -eq $script:State[$t.Id]) { continue }
@@ -7750,6 +7948,7 @@ function Select-Recommended {
 }
 
 function Reset-Section {
+    Complete-CardBuild
     $count = 0
     foreach ($t in @($Tweaks | Where-Object { $_.Cat -eq $script:Page -and $null -ne $script:State[$_.Id] })) {
         if ([bool]$script:Ui[$t.Id].Check.IsChecked) { $script:Ui[$t.Id].Check.IsChecked = $false; $count++ }
@@ -7792,6 +7991,7 @@ function Invoke-Tool($Tool) {
 }
 
 function Export-Profile {
+    Complete-CardBuild
     $dlg = New-Object Microsoft.Win32.SaveFileDialog
     $dlg.Filter = 'RGF21 profile (*.json)|*.json'
     $dlg.FileName = 'rgf21-profile.json'
@@ -7806,6 +8006,7 @@ function Export-Profile {
 }
 
 function Import-Profile {
+    Complete-CardBuild
     $dlg = New-Object Microsoft.Win32.OpenFileDialog
     $dlg.Filter = 'RGF21 profile (*.json)|*.json'
     $dlg.InitialDirectory = [Environment]::GetFolderPath('MyDocuments')
@@ -7829,6 +8030,7 @@ function Import-Profile {
 }
 
 function Invoke-Apply {
+    Complete-CardBuild
     $changes = Get-PendingChanges
     $values = Get-PendingValues
     $total = $changes.Count + $values.Count
@@ -7849,6 +8051,7 @@ function Get-RiskyChanges($Changes) {
 }
 
 $DiscardBtn.Add_Click({
+    Complete-CardBuild
     foreach ($t in $Tweaks) { $script:Ui[$t.Id].Check.IsChecked = [bool]$script:State[$t.Id]; Update-Card $t.Id }
     $script:FnChosen = @{}
     if ($script:Page -eq 'Fortnite' -and -not $script:SearchActive) { Show-Page 'Fortnite' }
@@ -7961,17 +8164,35 @@ function Start-CardBuild([scriptblock]$Then) {
     $script:CardThen = $Then
     $ct = New-Object Windows.Threading.DispatcherTimer ([Windows.Threading.DispatcherPriority]::Background)
     $ct.Interval = [TimeSpan]::FromMilliseconds(1)
+    $script:CardTimer = $ct
     $ct.Add_Tick({
         param($s)
         $sw = [Diagnostics.Stopwatch]::StartNew()
         while ($script:CardQueue.Count -and $sw.ElapsedMilliseconds -lt 30) { New-TweakCard ($script:CardQueue.Dequeue()) }
-        if (-not $script:CardQueue.Count) {
-            $s.Stop()
-            $script:CardsReady = $true
-            if ($script:CardThen) { & $script:CardThen }
-        }
+        if (-not $script:CardQueue.Count) { Complete-CardBuild }
     })
     $ct.Start()
+}
+# 4.4.3: builds the cards still waiting, right now. Everything that shows or reads the cards calls it
+# first (a switch page, search, presets, apply, the end of the PC check), so the window can open
+# before they are all built.
+function Complete-CardBuild {
+    if ($script:CardsReady -or -not $script:CardQueue) { return }
+    while ($script:CardQueue.Count) { New-TweakCard ($script:CardQueue.Dequeue()) }
+    if ($script:CardTimer) { $script:CardTimer.Stop() }
+    $script:CardsReady = $true
+    if ($script:CardThen) { $then = $script:CardThen; $script:CardThen = $null; & $then }
+}
+# 4.4.3: the first PC check starts when the window opens (it used to wait for every card). Premium
+# users wait for the Premium pack (at most 4 s) so one check reads all their switches.
+$script:InitialDetectPending = $true
+$script:InitialDetectTimer = $null
+function Start-InitialDetect {
+    if (-not $script:InitialDetectPending) { return }
+    $script:InitialDetectPending = $false
+    if ($script:InitialDetectTimer) { $script:InitialDetectTimer.Stop() }
+    Write-UiLog 'Checking your PC...'
+    if ($script:Job) { $script:DetectAfterJob = $true } else { Start-Work 'detect' }
 }
 $window.Add_Loaded({
     $NavList.SelectedItem = $script:Nav['Overview'].Item
@@ -8005,15 +8226,18 @@ $window.Add_Loaded({
     $script:PlanTimer.Add_Tick({ Update-PremiumUi })
     $script:PlanTimer.Start()
     Start-Intro
-    Start-CardBuild {
-        Write-UiLog "Connected to Discord as $DiscordName"
-        Write-UiLog 'Checking your PC...'
-        Start-Work 'detect'
-    }
+    Write-UiLog "Connected to Discord as $DiscordName"
+    Start-CardBuild $null
+    if ($script:DiscordPremium -and -not $script:PackLoaded -and $script:InitialDetectPending) {
+        $script:InitialDetectTimer = New-Object Windows.Threading.DispatcherTimer
+        $script:InitialDetectTimer.Interval = [TimeSpan]::FromSeconds(4)
+        $script:InitialDetectTimer.Add_Tick({ param($s) $s.Stop(); Start-InitialDetect })
+        $script:InitialDetectTimer.Start()
+    } else { Start-InitialDetect }
 })
 $window.Add_PreviewKeyDown({
     param($s, $e)
-    if (-not $script:CardsReady) { return }   # still starting up
+    if (-not $script:CardsReady) { if ($script:CardQueue) { Complete-CardBuild } else { return } }   # still starting up
     $ctrl = ([Windows.Input.Keyboard]::Modifiers -band [Windows.Input.ModifierKeys]::Control) -ne 0
     if ($SheetLayer.Visibility -eq 'Visible' -and $DialogLayer.Visibility -ne 'Visible') {
         if ($e.Key -eq 'Escape') { Hide-Sheet; $e.Handled = $true }
