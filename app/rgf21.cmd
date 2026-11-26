@@ -4785,7 +4785,7 @@ function Set-HeaderActions($p) {
         New-HeaderButton 'Check again' 'GhostBtn' { Write-UiLog 'Checking your PC...'; Start-Work 'detect' } 'Re-read every setting and run the health checks again'
         $left = Get-RecommendedLeft
         if ($left -gt 0) {
-            New-HeaderButton "Select $left recommended" 'AccentBtn' { Select-Recommended } 'Select every recommended tweak that is still off, on every page'
+            New-HeaderButton "Select $left recommended" 'AccentBtn' { Select-Recommended } 'Select every recommended tweak that is not applied yet, on every page'
         }
     } elseif (($SwitchPages -contains $p.Type) -and $p.Id -ne 'Startup') {
         if ($p.Type -eq 'amd') {
@@ -5162,7 +5162,7 @@ function New-OverviewContent {
         if ($warns.Count -gt 1) { $line = $line.TrimEnd('.') + ('.  Plus {0} more below.' -f ($warns.Count - 1)) }
     } else {
         $line = 'All health checks pass.'
-        if ($recLeft) { $line += " $recLeft recommended setting(s) are still off - turn on the ones you want below." }
+        if ($recLeft) { $line += " $recLeft recommended setting(s) are not applied yet - pick the ones you want below." }
     }
     $sub = New-Text $line 13.5 '#C9C9CF' -Wrap
     $sub.Margin = Th 0 8 0 0; $sub.MaxWidth = 560; $sub.HorizontalAlignment = 'Left'
@@ -5192,7 +5192,7 @@ function New-OverviewContent {
     [void]$hg.Children.Add($hs)
     $recTotalRing = @($list | Where-Object { $script:Rec[$_.Id] }).Count
     $recFracRing = $(if ($recTotalRing) { ($recTotalRing - $recLeft) / $recTotalRing } else { 1 })
-    $ring = New-Ring $recFracRing ('{0:N0}%' -f ($recFracRing * 100)) 'rec. on' '#F2F2F2'
+    $ring = New-Ring $recFracRing ('{0:N0}%' -f ($recFracRing * 100)) 'rec. applied' '#F2F2F2'
     $ring.Margin = Th 24 0 6 0
     $glow = New-Object Windows.Media.Effects.DropShadowEffect
     $glow.Color = [Windows.Media.ColorConverter]::ConvertFromString('#E0E0E0'); $glow.BlurRadius = 30; $glow.ShadowDepth = 0; $glow.Opacity = 0.19
@@ -5213,8 +5213,8 @@ function New-OverviewContent {
     $hColor = '#DEDEDE'
     if ($warns) { $hColor = '#FBFBFB' }
     $pending = (Get-PendingChanges).Count + (Get-PendingValues).Count
-    [void]$stats.Children.Add((New-StatTile 0xE9F5 "$on" 'Tweaks on' "of $($list.Count) available" $frac '#F2F2F2'))
-    [void]$stats.Children.Add((New-StatTile 0xE734 "$($recTotal - $recLeft)/$recTotal" 'Recommended' $(if ($recLeft) { "$recLeft still off" } else { 'all on' }) $recFrac '#FFFFFF'))
+    [void]$stats.Children.Add((New-StatTile 0xE9F5 "$on" 'Tweaks applied' "of $($list.Count) available" $frac '#F2F2F2'))
+    [void]$stats.Children.Add((New-StatTile 0xE734 "$($recTotal - $recLeft)/$recTotal" 'Recommended' $(if ($recLeft) { "$recLeft not applied" } else { 'all applied' }) $recFrac '#FFFFFF'))
     [void]$stats.Children.Add((New-StatTile 0xE9D9 "$okCount/$($checks.Count)" 'Health' $(if ($warns) { "$($warns.Count) need attention" } else { 'all checks pass' }) $hFrac $hColor))
     [void]$stats.Children.Add((New-StatTile 0xE70F "$pending" 'Waiting' $(if ($pending) { 'changes to apply' } else { 'nothing pending' }) -1 '#A1A1AA'))
     [void]$panel.Children.Add($stats)
@@ -5241,7 +5241,7 @@ function New-OverviewContent {
         $tn = New-Text $p.Title 13.5 '#F4F4F5' -Bold
         $tn.TextTrimming = 'CharacterEllipsis'
         [void]$ts.Children.Add($tn)
-        $tc = New-Text "$pOn of $($mine.Count) on" 12 '#84848D'
+        $tc = New-Text "$pOn of $($mine.Count) applied" 12 '#84848D'
         [void]$ts.Children.Add($tc)
         $tm = New-Meter ($pOn / $mine.Count) '#F2F2F2' 4
         $tm.Margin = Th 0 8 0 0
@@ -6557,7 +6557,7 @@ function New-SectionHeader([int]$Glyph, [string]$Title, [string]$Desc, [int]$On,
     if ($Total) {
         $fg = '#A1A1AA'; $bg = '#1F1F25'
         if ($On -eq $Total) { $fg = '#DEDEDE'; $bg = '#292929' }
-        $pill = New-Pill "$On / $Total on" $bg $fg
+        $pill = New-Pill "$On / $Total applied" $bg $fg
         [Windows.Controls.Grid]::SetColumn($pill, 2)
         [void]$g.Children.Add($pill)
     }
