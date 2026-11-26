@@ -25,7 +25,7 @@ param([string]$SelfPath)
   nothing else and works on Windows 10 and 11. The first lines are a tiny
   launcher; everything after them is PowerShell.
 #>
-$AppVersion = '4.4.3'
+$AppVersion = '4.5.0'
 
 # Discord sign-in: the app only opens after you connect a Discord account.
 # Make an application at https://discord.com/developers/applications, add
