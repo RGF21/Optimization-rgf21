@@ -129,6 +129,38 @@ test('login redirects to Discord with state, scopes and the site redirect URI', 
   });
 });
 
+test('login does not send prompt=none (first-time users must see the Discord consent screen)', async () => {
+  await withSite({}, async ({ get }) => {
+    const u = new URL((await get('/auth/login?next=buy&plan=yearly')).headers.get('location'));
+    assert.equal(u.searchParams.has('prompt'), false);
+  });
+});
+
+test('callback with a Discord error shows "Sign-in failed", not the Stripe "Checkout cancelled" message', async () => {
+  await withSite({}, async ({ get }) => {
+    for (const err of ['access_denied', 'interaction_required', 'consent_required']) {
+      const r = await get(`/auth/callback?error=${err}`);
+      assert.equal(r.status, 302);
+      assert.equal(r.headers.get('location'), '/?m=signin_failed');
+    }
+    const home = await (await get('/?m=signin_failed')).text();
+    assert.match(home, /Sign-in failed, please try again\./);
+    assert.ok(!home.includes('Checkout cancelled'));
+    assert.match(await (await get('/?m=cancelled')).text(), /Checkout cancelled - nothing was charged\./);   // real Stripe cancel keeps its message
+  });
+});
+
+test('bot host /auth/login redirects to the website login with the query string kept', async () => {
+  await withSite({ siteUrl: 'https://rgf21.com' }, async ({ rawGet }) => {
+    const r = await rawGet('/auth/login?next=buy&plan=monthly', 'bot.rgf21.com');
+    assert.equal(r.statusCode, 302);
+    assert.equal(r.headers.location, 'https://rgf21.com/auth/login?next=buy&plan=monthly');
+    const r2 = await rawGet('/auth/login', 'bot.rgf21.com');
+    assert.equal(r2.headers.location, 'https://rgf21.com/auth/login');
+    assert.equal((await rawGet('/health', 'bot.rgf21.com')).statusCode, 200);
+  });
+});
+
 test('callback: bad/missing state rejected; good one -> session, guild join, token revoked, Stripe checkout with discord id', async () => {
   await withSite({}, async ({ get, post, stripe, log }) => {
     assert.equal((await get('/auth/callback?code=good_code&state=forged')).status, 400);

@@ -185,7 +185,7 @@ export function mountSite(app, { db, stripe, config, sessionKey, fetchImpl: rawF
   const tooMany = (res, wait) => { res.set('Retry-After', String(wait)); return res.status(429).send(P.message(view, null, 'Slow down', 'Too many requests. Please wait a few minutes and try again.')); };
   const userView = (req) => (req.sess ? { id: req.sess.id, name: req.sess.n, avatar: req.sess.a, csrf: req.sess.c } : null);
   const statusFor = (req) => (req.sess ? statusOf(db.getUser(req.sess.id), config, now()) : null);
-  const flashOf = (q) => ({ nopurchase: 'No purchase found on this Discord account yet.', already: 'You already have a running subscription - manage it below.', login: 'Signed in.', error: 'Something went wrong. Please try again in a minute.', cancelled: 'Checkout cancelled - nothing was charged.' }[q] || '');
+  const flashOf = (q) => ({ nopurchase: 'No purchase found on this Discord account yet.', already: 'You already have a running subscription - manage it below.', login: 'Signed in.', error: 'Something went wrong. Please try again in a minute.', cancelled: 'Checkout cancelled - nothing was charged.', signin_failed: 'Sign-in failed, please try again.' }[q] || '');
 
   /** CSRF check for POSTs: session token in the form + same-origin Origin header (when sent). */
   function checkPost(req) {
@@ -275,7 +275,7 @@ export function mountSite(app, { db, stripe, config, sessionKey, fetchImpl: rawF
     const pl = typeof req.query.plan === 'string' && planByKey(config, req.query.plan) ? req.query.plan : '';
     const state = randomToken(24);
     res.append('Set-Cookie', cookieHeader(OAUTH, signValue(sessionKey, { s: state, nx: next, pl, x: now() + 10 * 60 * 1000 }), { maxAge: 600, secure }));
-    const q = new URLSearchParams({ client_id: config.siteOAuthClientId, response_type: 'code', redirect_uri: redirectUri, scope: scopes, state, prompt: 'none' });
+    const q = new URLSearchParams({ client_id: config.siteOAuthClientId, response_type: 'code', redirect_uri: redirectUri, scope: scopes, state });   // no prompt=none: first-time users must see Discord's consent screen (prompt=none made every new visitor fail)
     res.redirect(302, `https://discord.com/oauth2/authorize?${q}`);
   });
 
@@ -286,7 +286,7 @@ export function mountSite(app, { db, stripe, config, sessionKey, fetchImpl: rawF
       if (!loginReady()) return res.redirect(302, '/');
       const st = verifyValue(sessionKey, req.cookiesParsed[OAUTH], now());
       res.append('Set-Cookie', cookieHeader(OAUTH, '', { maxAge: 0, secure }));
-      if (req.query.error) return res.redirect(302, '/?m=cancelled');
+      if (req.query.error) return res.redirect(302, '/?m=signin_failed');   // Discord denied / user cancelled consent; not a Stripe cancel
       const code = typeof req.query.code === 'string' ? req.query.code : '';
       if (!st || !code || code.length > 200 || !safeEqual(req.query.state, st.s)) {
         return res.status(400).send(P.message(view, null, 'Sign-in expired', 'That sign-in link expired or was opened in another browser. <a href="/auth/login">Try again</a>.'));
@@ -420,6 +420,8 @@ export function mountSite(app, { db, stripe, config, sessionKey, fetchImpl: rawF
   app.use((req, res, next) => {
     const h = req.hostname;
     if (h === host || h === `www.${host}`) return router(req, res, next);
+    // bot.rgf21.com/auth/login (old links, bots): send people to the real website login, query string kept.
+    if (req.method === 'GET' && req.path === '/auth/login') return res.redirect(302, `${siteUrl}/auth/login${req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : ''}`);
     if (req.method === 'GET' && req.path === '/') return res.redirect(302, siteUrl);
     next();
   });
