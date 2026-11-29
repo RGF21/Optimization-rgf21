@@ -90,7 +90,7 @@ const crumbs = (v, name, path) => ({ '@context': 'https://schema.org', '@type': 
   { '@type': 'ListItem', position: 1, name: 'RGF21', item: `${v.siteUrl}/` },
   { '@type': 'ListItem', position: 2, name, item: `${v.siteUrl}${path}` }] });
 
-const NAV = [['/windows-tweaks', 'Tweaks'], ['/#pricing', 'Pricing'], ['/changelog', 'Changelog'], ['/install', 'Download'], ['/support', 'Support']];
+const NAV = [['/windows-tweaks', 'Tweaks'], ['/#pricing', 'Pricing'], ['/changelog', 'Changelog'], ['/install', 'Download'], ['/rgf21-os', 'RGF21 OS'], ['/support', 'Support']];
 
 function layout(v, u, { title, desc, body, refresh = '', path = '/', noindex = false, ld = false, ldExtra = [], active = '' }) {
   const t = title ? `${title} | RGF21` : HOME_TITLE;
@@ -452,10 +452,10 @@ export function rgf21Os(v, u, { file = null } = {}) {
   const dl = ready
     ? `<a class="btn lg red" href="/download/rgf21-os">${icon('download')}Download RGF21 OS ${RGF21_OS_VERSION}</a><p class="note">RGF21-OS.zip${file.size ? ` · ${fmtSize(file.size)}` : ''}${file.sha256 ? ` · SHA-256 <code>${esc(file.sha256)}</code>` : ''}</p>`
     : '<p class="note"><b>Coming soon.</b> RGF21 OS is in final testing. Watch our Discord for the release.</p>';
-  const body = `${pageHead('RGF21 OS', 'RGF21 OS — gaming-tuned Windows', 'An AME Wizard playbook that turns a fresh Windows 11 install into a lean, low-latency gaming system, then installs the RGF21 app.')}
+  const body = `${pageHead('RGF21 OS', 'RGF21 OS — gaming-tuned Windows', 'A free AME Wizard playbook that turns a fresh Windows 11 install into a lean, low-latency gaming system, then installs the RGF21 app.')}
 <section class="tight"><div class="wrap narrow">
 <div class="gwarn"><b>Read before you install.</b> By default RGF21 OS <b>removes Windows Defender</b>, <b>turns Windows Update off</b> and <b>turns off CPU and security mitigations</b> (Spectre/Meltdown fixes, Control Flow Guard, Memory integrity, LSA protection). That gives a few % more FPS and less background work, but leaves the PC with no antivirus, no security fixes and weaker protection against exploits. Each one has its own page in the installer — pick <b>Keep</b> there if you want the protection. Some anti-cheats (Vanguard, FACEIT) may need the protections back on.</div>
-<p class="gnote-line">Made for a <b>fresh</b> Windows 11 install (22H2, 23H2, 24H2 or 25H2), not a PC you already use. Back up your files first.</p>
+<p class="gnote-line"><b>Free.</b> Made for a <b>fresh</b> Windows 11 install (22H2, 23H2, 24H2 or 25H2), not a PC you already use. <b>Back up your files first</b>, or test it in a VM snapshot.</p>
 <div class="card">
 <h2>What you get</h2>
 <ul>
@@ -477,8 +477,8 @@ ${dl}
 <p class="note">RGF21 OS is used at your own risk. Undo for most changes means reinstalling Windows. <a href="/terms#risk">Terms</a></p>
 ${stepLinks(extBtn(L.ticketHelp, 'Get help'))}
 </div></section>`;
-  return layout(v, u, { title: 'RGF21 OS - Gaming-Tuned Windows Playbook', path: '/rgf21-os',
-    desc: 'RGF21 OS is an AME Wizard playbook for a fresh Windows 11 install: debloated, low-latency gaming settings, and the RGF21 app. Defender, Windows Update and mitigations are your choice.',
+  return layout(v, u, { title: 'RGF21 OS - Free Gaming-Tuned Windows Playbook', path: '/rgf21-os', active: '/rgf21-os',
+    desc: 'RGF21 OS is a free AME Wizard playbook for a fresh Windows 11 install: debloated, low-latency gaming settings, and the RGF21 app. Defender, Windows Update and mitigations are your choice.',
     body, ldExtra: [crumbs(v, 'RGF21 OS', '/rgf21-os')] });
 }
 
@@ -487,10 +487,10 @@ const extBtn = (href, label) => `<a class="btn sm" href="${esc(href)}" rel="noop
 const stepLinks = (...btns) => `<div class="glinks">${btns.join('')}</div>`;
 
 export function freshInstall(v, u) {
-  const body = `${pageHead('Setup guide', 'Fresh Windows install', 'Official Microsoft Windows only — then download RGF21.')}
+  const body = `${pageHead('Setup guide', 'Fresh Windows install', 'Official Microsoft Windows first — then RGF21 OS (optional) and the RGF21 app.')}
 <section class="tight"><div class="wrap narrow">
 <div class="gwarn"><b>This erases the Windows drive.</b> Photos, documents, games and apps on that disk will be gone. Copy anything you care about to another drive or the cloud before you start.</div>
-<p class="gnote-line">Custom or modified Windows builds are not recommended — they often change or remove things official Windows expects.</p>
+<p class="gnote-line">Always start from official Microsoft Windows. Random pre-modified Windows ISOs from the internet are not recommended: you can’t see what was changed, and some remove security or break updates. If you want a lighter Windows, install official Windows first and then apply <a href="/rgf21-os">RGF21 OS</a> on top (optional, step 6) — it shows every choice and lists every change.</p>
 
 <ol class="install gsteps">
 <li><b>Download the official Media Creation Tool</b>
@@ -508,6 +508,10 @@ ${stepLinks(extBtn(L.win11, 'Windows 11 Media Creation Tool'), extBtn(L.win10, '
 
 <li><b>Run Windows Update</b>
 <span>When setup has finished, connect to the internet, open <b>Windows Update</b> and install everything it offers, then restart if it asks.</span></li>
+
+<li><b>Optional: apply RGF21 OS</b>
+<span>Want a stripped-down, gaming-tuned Windows 11? Download <a href="/rgf21-os">RGF21 OS</a> (free) and run it with <b>AME Wizard</b> on this fresh install. <b>Back up first</b> (or snapshot a VM): most changes can only be undone by reinstalling Windows. By default it removes Windows Defender, turns Windows Update off and turns off security mitigations — each has a choice page where you can keep it. RGF21 OS can install the RGF21 app for you at the end.</span>
+${stepLinks(`<a class="btn sm" href="/rgf21-os">RGF21 OS</a>`, extBtn('https://ameliorated.io', 'AME Wizard (official)'))}</li>
 </ol>
 
 <p class="gnext">Then <a href="/install">download RGF21</a>.</p>
@@ -523,6 +527,7 @@ ${stepLinks(extBtn(L.ticketHelp, 'Get help'))}
       { '@type': 'HowToStep', name: 'Boot from the USB', text: 'Restart the PC and choose the USB stick from the boot menu.' },
       { '@type': 'HowToStep', name: 'Clean install Windows', text: 'Delete partitions only on the Windows drive, then install Windows.' },
       { '@type': 'HowToStep', name: 'Run Windows Update', text: 'After setup, install all Windows Updates.' },
+      { '@type': 'HowToStep', name: 'Optional: apply RGF21 OS', text: 'Back up first, then run the free RGF21 OS playbook with AME Wizard on the fresh install.', url: `${v.siteUrl}/rgf21-os` },
       { '@type': 'HowToStep', name: 'Download RGF21', text: 'Download RGF21 from rgf21.com.', url: `${v.siteUrl}/install` },
     ],
   };

@@ -124,7 +124,7 @@ export function mountSite(app, { db, stripe, config, sessionKey, fetchImpl: rawF
     // Pages that change with each release get the release date (or the build day, whichever is newer).
     const rel = view.release?.published ? new Date(view.release.published).toISOString().slice(0, 10) : '';
     const fresh = rel > SITEMAP_LASTMOD ? rel : SITEMAP_LASTMOD;
-    const pages = [['/', '1.0', fresh], ['/windows-tweaks', '0.9', fresh], ['/install', '0.8', fresh], ['/fresh-install', '0.6', SITEMAP_LASTMOD], ['/changelog', '0.7', fresh], ['/support', '0.5', SITEMAP_LASTMOD],
+    const pages = [['/', '1.0', fresh], ['/windows-tweaks', '0.9', fresh], ['/install', '0.8', fresh], ['/fresh-install', '0.6', SITEMAP_LASTMOD], ['/rgf21-os', '0.7', SITEMAP_LASTMOD], ['/changelog', '0.7', fresh], ['/support', '0.5', SITEMAP_LASTMOD],
       ['/status', '0.3', SITEMAP_LASTMOD], ['/terms', '0.3', LEGAL_LASTMOD], ['/privacy', '0.3', LEGAL_LASTMOD], ['/refund', '0.3', LEGAL_LASTMOD]];
     res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${pages.map(([p, pr, lm]) => `<url><loc>${siteUrl}${p}</loc><lastmod>${lm}</lastmod><priority>${pr}</priority></url>`).join('')}</urlset>`);
   });

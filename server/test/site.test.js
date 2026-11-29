@@ -308,7 +308,7 @@ test('site v2: SEO pages, changelog, status, 404, account dashboard', async () =
     assert.ok(home.includes('"alternateName":["RGF21 Windows Tweaks","rgf21.com"]'));
     assert.ok(home.includes('rel="manifest"') && home.includes('sizes="48x48"'));
     const sm = await (await get('/sitemap.xml')).text();
-    for (const p of ['/windows-tweaks', '/install', '/fresh-install', '/changelog', '/support']) assert.ok(sm.includes(`<loc>http://127.0.0.1${p}</loc>`), p);
+    for (const p of ['/windows-tweaks', '/install', '/fresh-install', '/rgf21-os', '/changelog', '/support']) assert.ok(sm.includes(`<loc>http://127.0.0.1${p}</loc>`), p);
     const robots = await (await get('/robots.txt')).text();
     assert.ok(robots.includes('Allow: /favicon.ico'));
     const man = await (await get('/site.webmanifest')).json();
@@ -344,7 +344,7 @@ test('fresh Windows install guide covers official Windows only', async () => {
     assert.match(html, /<link rel="canonical" href="http:\/\/127\.0\.0\.1\/fresh-install">/);
     assert.match(html, /<h1>Fresh Windows install</);
     assert.ok(html.includes('"@type":"HowTo"'));
-    for (const s of ['This erases the Windows drive', 'not recommended', 'Media Creation Tool', '8 GB or more', 'Windows Update', 'Then ', 'download RGF21']) {
+    for (const s of ['This erases the Windows drive', 'not recommended', 'Media Creation Tool', '8 GB or more', 'Windows Update', 'Then ', 'download RGF21', 'Optional: apply RGF21 OS', 'Back up first', 'href="/rgf21-os"', 'AME Wizard']) {
       assert.ok(html.includes(s), s);
     }
     for (const s of ['Task Manager', 'NVIDIA drivers', 'AMD chipset', 'Download Steam', 'Download Epic', '2–4 hours', '15–60 min', 'Should I reinstall']) {
@@ -378,7 +378,7 @@ test('RGF21 OS page: honest defaults warning, download only when the zip exists'
     let html = await res.text();
     assert.ok(!/<script>|style="/.test(html), 'no inline script/style (CSP)');
     assert.match(html, /<link rel="canonical" href="http:\/\/127\.0\.0\.1\/rgf21-os">/);
-    for (const s of ['removes Windows Defender', 'turns Windows Update off', 'mitigations', 'Keep', 'Coming soon', 'href="https://ameliorated.io"', 'href="/fresh-install"']) assert.ok(html.includes(s), s);
+    for (const s of ['removes Windows Defender', 'turns Windows Update off', 'mitigations', 'Keep', 'Coming soon', 'href="/rgf21-os" aria-current="page"', 'href="https://ameliorated.io"', 'href="/fresh-install"']) assert.ok(html.includes(s), s);
     assert.ok(!html.includes('href="/download/rgf21-os"'));
     assert.equal((await get('/download/rgf21-os')).status, 404);
     fs.writeFileSync(zip, 'PK\x03\x04test');
