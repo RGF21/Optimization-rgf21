@@ -445,6 +445,43 @@ ${exe?.sha256 ? `<p class="hash"><span>SHA-256</span><code>${esc(exe.sha256)}</c
     body, ldExtra: [crumbs(v, 'Download', '/install')] });
 }
 
+// ---------------- RGF21 OS (AME Wizard playbook) ----------------
+export const RGF21_OS_VERSION = '1.1.0';
+export function rgf21Os(v, u, { file = null } = {}) {
+  const ready = !!file;
+  const dl = ready
+    ? `<a class="btn lg red" href="/download/rgf21-os">${icon('download')}Download RGF21 OS ${RGF21_OS_VERSION}</a><p class="note">RGF21-OS.zip${file.size ? ` · ${fmtSize(file.size)}` : ''}${file.sha256 ? ` · SHA-256 <code>${esc(file.sha256)}</code>` : ''}</p>`
+    : '<p class="note"><b>Coming soon.</b> RGF21 OS is in final testing. Watch our Discord for the release.</p>';
+  const body = `${pageHead('RGF21 OS', 'RGF21 OS — gaming-tuned Windows', 'An AME Wizard playbook that turns a fresh Windows 11 install into a lean, low-latency gaming system, then installs the RGF21 app.')}
+<section class="tight"><div class="wrap narrow">
+<div class="gwarn"><b>Read before you install.</b> By default RGF21 OS <b>removes Windows Defender</b>, <b>turns Windows Update off</b> and <b>turns off CPU and security mitigations</b> (Spectre/Meltdown fixes, Control Flow Guard, Memory integrity, LSA protection). That gives a few % more FPS and less background work, but leaves the PC with no antivirus, no security fixes and weaker protection against exploits. Each one has its own page in the installer — pick <b>Keep</b> there if you want the protection. Some anti-cheats (Vanguard, FACEIT) may need the protections back on.</div>
+<p class="gnote-line">Made for a <b>fresh</b> Windows 11 install (22H2, 23H2, 24H2 or 25H2), not a PC you already use. Back up your files first.</p>
+<div class="card">
+<h2>What you get</h2>
+<ul>
+<li>No Edge, OneDrive, Copilot, Recall, widgets, ads or telemetry; most preinstalled apps removed.</li>
+<li>RGF21 power plan, MSI interrupts, game priority (MMCSS), no network throttling, shader cache kept.</li>
+<li>Dual-CCD Ryzen X3D aware: Game Mode, Game Bar detection and Balanced plan stay on where AMD's V-Cache driver needs them.</li>
+<li>Your choices: Defender, Windows Update, mitigations, Microsoft Store, Xbox apps, UAC, browser.</li>
+<li>The RGF21 app installed at the end (optional), from rgf21.com.</li>
+<li>Scripts to turn Windows Update, the Store, UAC and the security mitigations back on later.</li>
+</ul>
+${dl}
+</div>
+<ol class="install gsteps">
+<li><b>Install Windows 11 fresh</b><span>Follow our <a href="/fresh-install">fresh install guide</a>, then connect to the internet and plug laptops in.</span></li>
+<li><b>Get AME Wizard</b><span>Download it from the official site only.</span>${stepLinks(extBtn('https://ameliorated.io', 'ameliorated.io'))}</li>
+<li><b>Run the playbook</b><span>Unzip RGF21-OS.zip, open <b>RGF21.apbx</b> in AME Wizard, read every choice page, and let it run (about 15 minutes, the PC restarts at the end).</span></li>
+<li><b>Read the guide on the desktop</b><span><b>What RGF21 OS does.txt</b> lists every change and how to undo the main ones.</span></li>
+</ol>
+<p class="note">RGF21 OS is used at your own risk. Undo for most changes means reinstalling Windows. <a href="/terms#risk">Terms</a></p>
+${stepLinks(extBtn(L.ticketHelp, 'Get help'))}
+</div></section>`;
+  return layout(v, u, { title: 'RGF21 OS - Gaming-Tuned Windows Playbook', path: '/rgf21-os',
+    desc: 'RGF21 OS is an AME Wizard playbook for a fresh Windows 11 install: debloated, low-latency gaming settings, and the RGF21 app. Defender, Windows Update and mitigations are your choice.',
+    body, ldExtra: [crumbs(v, 'RGF21 OS', '/rgf21-os')] });
+}
+
 // ---------------- Fresh Windows install guide ----------------
 const extBtn = (href, label) => `<a class="btn sm" href="${esc(href)}" rel="noopener" target="_blank">${esc(label)}</a>`;
 const stepLinks = (...btns) => `<div class="glinks">${btns.join('')}</div>`;

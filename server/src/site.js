@@ -233,6 +233,17 @@ export function mountSite(app, { db, stripe, config, sessionKey, fetchImpl: rawF
   router.get(['/features', '/tweaks'], (_req, res) => res.redirect(301, '/windows-tweaks'));
   router.get('/install', (req, res) => res.send(P.install(view, userView(req), { exe: exeInfo() })));
   router.get('/fresh-install', (req, res) => res.send(P.freshInstall(view, userView(req))));
+  // RGF21 OS playbook: the page shows the download only once RGF21_OS_FILE (default downloads/RGF21-OS.zip) exists.
+  const osFile = () => path.resolve(config.rgf21OsFile || path.join(downloadsDir, 'RGF21-OS.zip'));
+  const osInfo = () => {
+    const f = osFile();
+    if (!fs.existsSync(f)) return null;
+    const shaFile = f + '.sha256';
+    const sha256 = fs.existsSync(shaFile) ? (fs.readFileSync(shaFile, 'utf8').match(/[a-f0-9]{64}/i) || [''])[0].toLowerCase() : '';
+    return { size: fs.statSync(f).size, sha256 };
+  };
+  router.get('/rgf21-os', (req, res) => res.send(P.rgf21Os(view, userView(req), { file: osInfo() })));
+  router.get(['/os', '/playbook'], (_req, res) => res.redirect(301, '/rgf21-os'));
   router.get(['/guide', '/clean-install', '/fresh-windows'], (_req, res) => res.redirect(301, '/fresh-install'));
   router.get('/changelog', (req, res) => res.send(P.changelogPage(view, userView(req))));
   router.get('/support', (req, res) => res.send(P.support(view, userView(req))));
@@ -412,6 +423,7 @@ export function mountSite(app, { db, stripe, config, sessionKey, fetchImpl: rawF
     sendDownload(req, res, file, 'RGF21.exe');
   });
   // The bare .cmd (no installer, no auto-update) for people who prefer it.
+  router.get('/download/rgf21-os', (req, res) => sendDownload(req, res, osFile(), 'RGF21-OS.zip'));
   router.get('/download/cmd', (req, res) => sendDownload(req, res, path.resolve(config.siteDownloadFile), 'rgf21.cmd'));
 
   router.use((req, res) => res.status(404).send(P.notFound(view, userView(req))));

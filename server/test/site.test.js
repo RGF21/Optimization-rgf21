@@ -363,3 +363,32 @@ test('fresh Windows install guide covers official Windows only', async () => {
     assert.ok(support.includes('href="/fresh-install"'));
   });
 });
+
+test('RGF21 OS page: honest defaults warning, download only when the zip exists', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rgf21os-'));
+  const zip = path.join(dir, 'RGF21-OS.zip');
+  await withSite({ rgf21OsFile: zip }, async ({ get }) => {
+    for (const from of ['/os', '/playbook']) {
+      const r = await get(from);
+      assert.equal(r.status, 301, from);
+      assert.equal(r.headers.get('location'), '/rgf21-os');
+    }
+    let res = await get('/rgf21-os');
+    assert.equal(res.status, 200);
+    let html = await res.text();
+    assert.ok(!/<script>|style="/.test(html), 'no inline script/style (CSP)');
+    assert.match(html, /<link rel="canonical" href="http:\/\/127\.0\.0\.1\/rgf21-os">/);
+    for (const s of ['removes Windows Defender', 'turns Windows Update off', 'mitigations', 'Keep', 'Coming soon', 'href="https://ameliorated.io"', 'href="/fresh-install"']) assert.ok(html.includes(s), s);
+    assert.ok(!html.includes('href="/download/rgf21-os"'));
+    assert.equal((await get('/download/rgf21-os')).status, 404);
+    fs.writeFileSync(zip, 'PK\x03\x04test');
+    fs.writeFileSync(zip + '.sha256', 'a'.repeat(64) + '  RGF21-OS.zip\n');
+    html = await (await get('/rgf21-os')).text();
+    assert.ok(html.includes('href="/download/rgf21-os"'));
+    assert.ok(html.includes('a'.repeat(64)));
+    res = await get('/download/rgf21-os');
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-disposition') || '', /RGF21-OS\.zip/);
+  });
+  fs.rmSync(dir, { recursive: true, force: true });
+});

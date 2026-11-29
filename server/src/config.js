@@ -69,6 +69,7 @@ export function loadConfig() {
     siteJoinGuild: bool('SITE_JOIN_GUILD', true),               // add buyers to the server on sign-in (guilds.join)
     siteSessionSecret: opt('SITE_SESSION_SECRET'),              // empty = derived from the HWID signing key
     siteDownloadFile: opt('SITE_DOWNLOAD_FILE', './downloads/cali-tweaks.cmd'),   // /download/cmd (bare app)
+    rgf21OsFile: opt('RGF21_OS_FILE', ''),   // /download/rgf21-os (RGF21 OS playbook zip); empty = downloads/RGF21-OS.zip
     downloadsDir: opt('DOWNLOADS_DIR', './downloads'),                          // version.json + releases/ (scripts/publish-release.js)
     siteDownloadExe: opt('SITE_DOWNLOAD_EXE', './downloads/RGF21.exe'),    // /download (launcher + updater)
     updateSigningKeyFile: opt('UPDATE_SIGNING_KEY_FILE', './data/update-signing-key.pem'),
