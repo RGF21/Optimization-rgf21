@@ -1,0 +1,265 @@
+RGF21 OS 1.1.2 - everything this playbook does
+================================================
+
+RGF21 OS turns a fresh Windows 11 install into a lean, gaming-tuned system. It runs once, in AME Wizard,
+takes about 15 minutes and restarts the PC at the end. This file lists every change, grouped by what
+it is for, and says plainly what stops working, so nothing comes as a surprise.
+
+This file is in the RGF21 OS download (RGF21-OS.zip). The playbook does not create an RGF21 folder on your
+PC; the undo scripts and app guides are in the "RGF21 OS extras" folder of the download.
+
+THE SHORT VERSION - PLEASE READ
+By default RGF21 OS removes Windows Defender, turns Windows Update off and turns off Windows'
+CPU and security mitigations. That gives a few % more FPS and less background work, but it leaves
+the PC with NO antivirus, NO security fixes and weaker protection against exploits. Each of these
+has its own page in AME Wizard: pick "Keep" there if you want the protection. Section 8 explains
+the risk in plain words.
+
+
+1. BEFORE YOU START
+-------------------
+- Use a fresh Windows 11 install (22H2, 23H2, 24H2, 25H2 or 26H2). It is not made for a PC you already use.
+- Be online, and plug laptops in. Use the latest AME Wizard from ameliorated.io.
+- AME Wizard asks you to turn off Windows Defender's protection first. That is needed to remove it.
+- Back up anything important. Most changes have no one-click undo; reinstalling Windows undoes all.
+
+
+2. THE CHOICES YOU MAKE IN AME WIZARD
+-------------------------------------
+- Browser: Firefox Developer Edition (default), Firefox, Brave or Chrome - or none.
+- Windows Defender: Remove (default) or Keep.
+  Removed = no antivirus, no SmartScreen, a little less background CPU and disk use.
+  It cannot be put back later without reinstalling Windows.
+- Windows Update: Turn off (default) or Keep security updates on.
+  Off = no automatic updates and no security fixes. Automatic update policies are set, the update
+  orchestrator and the Windows Update repair service ("Medic") are disabled, the update scheduled tasks
+  are off and Update Health Tools / rempl are removed. The core Windows Update service itself is NOT
+  deleted (only left on manual start): Store and Game Pass downloads, Windows repair (DISM/SFC) and
+  "Turn Windows Update back on.cmd" need it. Deleting it would break Windows servicing for good.
+  Keep = security and quality updates still install, but you stay on your Windows version (no feature
+  upgrades such as 24H2 to 25H2), no driver updates, and no automatic restart while you are signed in.
+- CPU and security mitigations: Turn off (default) or Keep protections on.
+  Off = Spectre/Meltdown fixes, Control Flow Guard and the other exploit protections for Windows and
+  its system processes, Memory integrity (HVCI), kernel stack protection, Kernel DMA protection,
+  early-launch anti-malware (ELAM), boot integrity checks and LSA protection (which guards saved
+  passwords) are turned off. Gain: usually a few % in CPU-heavy games, more on older Intel CPUs.
+  Risk: a malicious program or web exploit has a much easier time taking over the PC or stealing
+  passwords, and some anti-cheats (Vanguard, FACEIT) may refuse to start or ask you to turn things back on.
+  "Turn security mitigations back on.cmd" puts them back.
+- Microsoft Store: Remove (default) or Keep. "Restore Microsoft Store.cmd" can put it back later.
+- Xbox apps: Keep (default) or Remove. Removing them breaks Game Pass, the Xbox app, Xbox sign-in in
+  games (Forza, Minecraft, Halo...) and the Game Bar. Xbox controllers keep working either way.
+- UAC (the "Do you want to allow this app" prompt): Keep (default) or Turn off.
+  UAC does not change FPS. With it off every program runs as administrator, and Microsoft Store apps
+  (Calculator, Game Pass games) will not start.
+- RGF21 app: Install (default) or Skip. Installed at the very end, see section 3.
+
+
+3. WHAT GETS INSTALLED
+----------------------
+- The browser you picked.
+- Visual C++ runtimes 2005 to 2022 (32 and 64-bit) and DirectX 9 runtime: almost every game needs them.
+- 7-Zip (set as the program for .zip, .rar, .7z and other archives).
+- Open-Shell: a fast, classic Start menu replacing the Windows 11 Start menu.
+- The classic Notepad, set as the program for .txt, .ini, .inf, .log files.
+- The RGF21 OS power plan (see section 6).
+- DirectPlay (a Windows feature some older games need).
+- The RGF21 app, if you kept "Install": the official launcher is downloaded from GitHub (github.com/RGF21/rgf21) at the end
+  of the install and placed where it normally installs itself (%LOCALAPPDATA%\CaliTweaks\RGF21.exe),
+  with an "RGF21" shortcut on the desktop and in the Start menu. On first start it downloads and
+  checks the app and keeps it updated. If the PC was offline, you get a "Download RGF21 app"
+  shortcut on the desktop instead. The app is not inside the playbook file.
+
+
+4. WHAT GETS REMOVED
+--------------------
+Microsoft apps
+  Edge (and Edge Update), Internet Explorer, OneDrive, Copilot, Recall, Widgets, Teams, Outlook (new),
+  Mail and Calendar, Phone Link, Cortana, Bing News / Weather / Search, Clipchamp, Photos, Media Player,
+  Movies and TV, Paint 3D, Snipping Tool, Sticky Notes, To Do, OneNote, Office hub, People, Maps,
+  Alarms, Camera app, Sound Recorder, Feedback Hub, Get Help, Tips, Family, Dev Home, Power Automate,
+  Quick Assist, Journal, Whiteboard, Wallet, PC Manager, Windows Terminal, Solitaire, Mixed Reality
+  Portal, Spotify and Disney+ shortcuts, LinkedIn, Prime Video, TikTok, Facebook, Instagram, Candy Crush.
+  Image and video add-ons (HEIF, HEVC, AV1, VP9, WebP, Raw, MPEG-2): Windows can no longer show those
+  formats itself - a player like VLC or MPC-HC plays everything.
+Windows parts
+  The lock screen app, Windows Hello enrolment, the Windows 11 Start menu (Open-Shell replaces it),
+  Windows Search indexing, Steps Recorder, Windows Media Player (legacy), Work Folders, Remote Differential
+  Compression, PowerShell 2.0, Math Recognizer, Fax and Scan, WordPad, XPS Viewer, extra wallpapers,
+  PC Health Check, the Task Manager "efficiency" UI resources.
+Your choice (section 2)
+  Windows Defender and SmartScreen, Microsoft Store, Xbox apps, and "Update Health Tools" / rempl
+  (with Windows Update off).
+
+
+5. BACKGROUND WORK TURNED OFF
+-----------------------------
+Services set to Disabled (they no longer start at all):
+- Telemetry and diagnostics: Connected User Experiences (DiagTrack), diagnostic hosts and policy
+  service, Error Reporting, Program Compatibility Assistant, performance logs, inventory, WAP push,
+  data usage, Windows Health and Optimized Experiences.
+- Printing and scanning: Print Spooler and the print/scan helpers, Print to PDF. Printers do NOT work.
+- Search and indexing (Windows Search), SysMain (Superfetch), Themes service, Beep, shell hardware
+  detection (AutoPlay), file history, offline files, link tracking.
+- Location, Maps, Wallet, Phone, Messaging sync, Retail demo, Parental controls, Payments/NFC (SEMgr),
+  Smart card, Fax, Remote Registry, AllJoyn router, Windows Media sharing, Windows Insider service,
+  BitLocker management service (BitLocker-encrypted USB drives cannot be unlocked), OneDrive cloud
+  files filter, Windows Backup, settings sync, notification platform (no pop-up notifications).
+- Power-saving drivers: ACPI processor aggregator, power meter, wake timers, GPU energy driver, platform
+  runtime, background activity moderator (BAM/DAM). On desktops also the ACPI thermal zone and WMI-ACPI
+  (laptops keep them: fans, battery and hotkeys need them).
+Scheduled tasks
+  About 130 Windows maintenance tasks are disabled or removed: telemetry, compatibility appraiser,
+  customer experience program, error reporting, Windows Update scans (if you turned updates off), disk diagnostics, memory
+  diagnostics, Defender scans, maps and location, sync, feedback, Superfetch, backup reminders.
+Automatic maintenance
+  Windows no longer runs its idle-time maintenance or wakes the PC for it.
+
+
+6. GAMING AND PERFORMANCE
+-------------------------
+Power
+- RGF21 OS power plan: full CPU speed, no power saving on PCIe, USB, disks and the network card.
+  Screen, disk and sleep timers are set to "never". Hibernation and Fast Startup are off.
+- USB, storage and network devices: every "allow the computer to turn off this device to save power"
+  option is off (USB selective suspend, link power management, NVMe idle power, disk parking).
+- Windows power throttling (EcoQoS) is off, so background apps don't slow the game's threads.
+- The Power saver plan is deleted. Balanced and High performance stay.
+CPU and scheduling
+- Foreground priority boost for the active window (Win32PrioritySeparation = 36).
+- Game priority (MMCSS): games get High scheduling and GPU priority 8; Windows keeps 10% for background.
+- Network throttling for media playback is off.
+- Global timer resolution requests on, so a timer tool (like the RGF21 timer) also applies to games.
+- Timer and interrupt settings: dynamic tick off, timer coalescing off, service hosts not split.
+Graphics
+- Optimizations for windowed games and variable refresh rate (VRR) optimizations on: borderless games
+  get the same low latency as fullscreen.
+- Fullscreen optimizations left to each game, Game DVR / background recording off.
+- Hardware-accelerated GPU scheduling stays at the Windows default (frame generation needs it).
+- The DirectX shader cache is never deleted automatically, so games don't stutter again while they
+  rebuild their shaders after Windows cleans up.
+- MSI (message-signaled) interrupts for the graphics card, network cards and USB controllers - only
+  where the hardware supports it. Lower interrupt latency.
+- Game Mode and the Game Bar are off, except on AMD dual-chiplet Ryzen X3D CPUs (7900X3D, 7950X3D,
+  9900X3D, 9950X3D): there they stay on with the Balanced plan, because AMD's V-Cache driver needs them
+  to keep games on the fast cores.
+Input
+- Mouse acceleration ("enhance pointer precision") off: 1:1 mouse movement.
+- Shortest keyboard repeat delay. Sticky Keys, Filter Keys and Toggle Keys shortcuts off.
+- Raw mouse input from background windows is throttled, so it can't compete with the game.
+Network
+- Network stack and drivers reset and reinstalled clean.
+- Network card power saving, Energy-Efficient Ethernet, Green Ethernet, wake-on-LAN off.
+- Unused network protocols unbound (LLDP, LLTD, file and printer sharing server/client).
+- TCP timestamps off, UDP receive offload off, Windows network bandwidth throttling off.
+- Time synchronised with pool.ntp.org.
+- 58 Microsoft telemetry and ad servers blocked in the hosts file.
+Storage and memory
+- No "last accessed" time stamps, no 8.3 short names, TRIM on, NTFS compression off, write caching on.
+- Kernel code stays in RAM, memory page combining off, Superfetch off.
+- Fault Tolerant Heap off (Windows won't quietly slow down programs that crashed before).
+- .NET programs precompiled (faster first start), performance counters rebuilt.
+
+
+7. PRIVACY
+----------
+- Telemetry set to the minimum Windows allows, plus its trackers, upload tasks and logs removed.
+- Advertising ID, tailored experiences, suggestions, tips, "Windows welcome" screens, Spotlight,
+  suggested apps and silently installed promoted apps off.
+- Activity history, clipboard and settings sync, typing and inking personalisation, online speech
+  recognition, contact harvesting, Find My Device and location off.
+- Copilot, Recall and AI data analysis off. Web results in search off.
+- Feedback requests and error-report uploads off.
+- App permissions: location, account info, tasks, messaging, radios, other devices, app diagnostics and
+  file system access are denied to apps. Camera and microphone stay allowed (Discord, games).
+- Notifications off (no pop-ups, no sounds), Windows sound effects muted.
+
+
+8. SECURITY CHANGES - READ THIS
+-------------------------------
+RGF21 OS trades Windows' protection for speed and fewer background tasks. With the default choices:
+- Windows Defender and SmartScreen are removed. There is NO antivirus and no warning before you run a
+  bad download. Defender cannot be put back without reinstalling Windows. If you remove it, install
+  another antivirus you trust or be very careful what you run.
+- Windows Update is off. You get NO security fixes, so holes found in Windows after your install date
+  stay open. Run "Turn Windows Update back on.cmd" at least now and then. Driver updates through
+  Windows Update stay off for good (your GPU driver is never replaced).
+- CPU and security mitigations are off (Spectre/Meltdown, Control Flow Guard, exploit protection,
+  Memory integrity, kernel stack protection, Kernel DMA protection, LSA protection, early-launch
+  anti-malware). They give a little performance back but make attacks much easier: a bad program,
+  a malicious website or a cheat/crack can get deeper into the system and read saved passwords.
+- Choosing "Keep" on the three pages above keeps each protection. You can mix them.
+Always, whatever you choose:
+- Windows does not warn before opening downloaded .exe, .bat, .cmd, .msi files.
+- PowerShell scripts run without a signature check. Smart App Control is off.
+- Remote Desktop is NOT opened, and Windows' own firewall rules stay on (games can still ask to
+  accept incoming connections).
+Who should keep the protections: anyone who downloads mods, cracks or cheats, uses the PC for
+banking or work, or shares it with others. Our advice: only install software from sources you trust,
+keep backups, and turn Windows Update on now and then. If a game's anti-cheat refuses to start
+(Vanguard, FACEIT), run "Turn security mitigations back on.cmd" and restart.
+
+
+9. LOOK AND FEEL
+----------------
+- Dark mode, transparency off, animations off, visual effects set for speed (smooth fonts and window
+  contents while dragging stay on), no Aero Peek, no Aero Shake.
+- Wallpaper and lock screen: RGF21. Account picture: RGF21.
+- Taskbar: no widgets, no chat, no Task View button, no search highlights, left-aligned,
+  "End task" added to the right-click menu.
+- File Explorer: opens on This PC, shows file extensions and hidden files, full path in the title bar,
+  compact view, no Recent / Frequent / Gallery / Home clutter, detailed copy dialog.
+- Right-click menu: "Take Ownership", "Idle" (turn CPU idle states on/off), "Install" for .cab updates,
+  "Import" for NVIDIA Profile Inspector (.nip) files and power plans (.pow), "New > .bat / .reg / .ps1".
+  Removed: Share, Give access to, Pin to Start / Home, Edit with Paint 3D, Print, Library location,
+  Previous versions handlers, Defender scan.
+- Alt+Tab shows windows only (no Edge tabs). Low disk space warnings and USB error pop-ups off.
+- Hung programs are closed after 2 seconds at shutdown instead of waiting.
+- Boot menu entry "RGF21 OS", drive label "RGF21", system information shows RGF21.
+
+
+10. WHAT NO LONGER WORKS (on purpose)
+------------------------------------
+- Printers and scanners.
+- Windows Search indexing (Open-Shell still finds programs and settings).
+- Microsoft Store and Store apps, if you removed the Store or turned UAC off.
+- Game Pass / Xbox app / Xbox sign-in, if you removed the Xbox apps.
+- Windows Hello face or fingerprint setup, the Windows lock screen picture (you go straight to sign-in).
+- Pop-up notifications, Nearby Share, Phone Link, OneDrive, Edge.
+- Opening HEIC photos and HEVC / AV1 videos without a separate player.
+- Automatic Windows updates (if you turned them off) and driver updates through Windows Update.
+- Hibernation and Fast Startup. The screen never turns off by itself (set it in Settings if you want).
+
+
+11. THE "RGF21 OS EXTRAS" FOLDER (in the download, not copied to your PC)
+-----------------------------------------------------------------------
+Copy it anywhere you like. Right-click a script > Run as administrator.
+1. Configuration
+   - Restore Microsoft Store.cmd     puts the Store back (needs internet)
+   - Turn Windows Update back on.cmd security updates again (drivers stay off). Best run with
+                                     right-click > "Run as TrustedInstaller"
+   - Turn security mitigations back on.cmd  Windows' exploit and CPU protections back (restart after)
+   - UAC on or off.cmd               switch User Account Control
+   - Memory Integrity HVCI.bat       turn Memory integrity on or off
+   - Change User Name.bat            change the name shown for your account
+2. Apps
+   - Links to Steam, Epic Games, Battle.net, Discord, Valorant, NVIDIA App, OBS, Logitech, Razer,
+     SteelSeries, plus screenshots of the best settings for those apps and the launchers, and
+     Call of Duty BO6 / Warzone config files for your CPU.
+Restart into BIOS.cmd                restarts straight into the BIOS/UEFI setup
+The app has its own "RGF21" shortcut on the desktop and in the Start menu (if installed).
+Read Me - RGF21 OS.txt and this file are next to it in the download.
+Also on the PC: C:\Windows\ServicesBackup\ holds two lists of every service's start setting
+(before and after the playbook), which you can import to put services back.
+
+
+12. QUESTIONS
+-------------
+My FPS drops in the first matches. - Games are building their shader cache. Play 2-3 matches.
+I updated my graphics driver. - Driver updates reset driver settings. Re-apply them with the RGF21 app.
+A game says it needs an Xbox account / the Store. - Run "Restore Microsoft Store.cmd" and, if you
+  removed them, reinstall the Xbox app from the Store. Turn UAC on if it is off.
+Something broke after a Windows update. - Contact RGF21 support.
+Vanguard / FACEIT will not start. - Run "Turn security mitigations back on.cmd", restart, try again.
+I skipped the RGF21 app or was offline. - Get it from github.com/RGF21/rgf21/releases (the desktop "Download RGF21 app" link).
+How do I undo everything? - Reinstall Windows. Single settings can be changed back with the RGF21 app.

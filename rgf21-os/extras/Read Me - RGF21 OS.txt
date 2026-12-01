@@ -1,0 +1,34 @@
+RGF21 OS 1.1.2 - read me
+========================
+
+What this build does
+- Removes Microsoft Edge, OneDrive, Copilot, Recall, widgets, ads, telemetry and most preinstalled apps.
+- Your choices in AME Wizard (default first):
+  - Windows Defender: Remove / Keep. Removed = no antivirus; it cannot be put back without reinstalling.
+  - Windows Update: Off / Keep security updates. Off = no security fixes until you turn it back on.
+  - CPU and security mitigations: Off / Keep. Off = a few % more FPS, much weaker protection against
+    exploits and password theft, and some anti-cheats may complain.
+  - Microsoft Store: Remove / Keep. Xbox apps: Keep / Remove. UAC: Keep / Off.
+  - RGF21 app: Install / Skip. Downloaded from GitHub (github.com/RGF21/rgf21) at the end, with a desktop and Start menu
+    shortcut. Offline? You get a "Download RGF21 app" link on the desktop instead.
+- Driver updates through Windows Update stay off for good (your GPU driver is never replaced).
+- Gaming: RGF21 OS power plan, MSI interrupts where the hardware supports them, game priority (MMCSS),
+  no network throttling, global timer resolution, the DirectX shader cache is never auto-deleted.
+- On dual-chiplet Ryzen X3D CPUs (7900X3D, 7950X3D, 9900X3D, 9950X3D) Game Mode, Game Bar game detection
+  and the Balanced power plan stay on: AMD's V-Cache driver needs them to keep games on the right cores.
+
+Good to know
+- With the default choices this PC has NO antivirus, NO Windows security updates and weaker exploit
+  protection. Only run programs you trust, keep backups, and read section 8 of "What RGF21 OS does.txt".
+- First matches after install can stutter while games build their shader cache. That is normal.
+- Updating your graphics driver can reset driver-level tweaks. Re-apply them with the RGF21 app.
+- Anti-cheat: test your games (Valorant / Vanguard, FACEIT, ESEA) right after installing.
+
+Turn things back on (download folder "RGF21 OS extras\1. Configuration", right-click > Run as administrator)
+- Restore Microsoft Store.cmd
+- Turn Windows Update back on.cmd (best with right-click > Run as TrustedInstaller)
+- Turn security mitigations back on.cmd
+- UAC on or off.cmd
+- Memory Integrity HVCI.bat
+
+Fine-tune and undo single tweaks with the RGF21 app.

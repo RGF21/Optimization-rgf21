@@ -7,6 +7,6 @@
     <NoWarn>SYSLIB0014;CA1416</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../src/UpdateCore.cs;../src/Keys.cs;TestMain.cs" />
+    <Compile Include="../src/UpdateCore.cs;TestMain.cs" />
   </ItemGroup>
 </Project>

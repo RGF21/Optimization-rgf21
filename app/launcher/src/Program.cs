@@ -1,8 +1,8 @@
-// RGF21 launcher (RGF21.exe, formerly CaliTweaks.exe): checks https://rgf21.com/api/version, installs or
-// updates the app in %LOCALAPPDATA%\CaliTweaks\app after verifying its SHA-256 and RSA signature, updates itself
-// the same way, then starts the app exactly like its .cmd does. Offline or a failed check = start the copy already
-// installed. The splash shows an "Updating RGF21" screen (version X to Y, real download progress, stages, retry)
-// while a download is applied. A failed update never replaces the installed copy.
+// RGF21 launcher (RGF21.exe, formerly CaliTweaks.exe), free and open source (GPL-3.0).
+// 2.0.0: no server and no downloads. The app (release/rgf21.cmd, built by build/build.py) is embedded in
+// this exe. It installs it in %LOCALAPPDATA%\CaliTweaks\app when nothing is installed or the built-in copy
+// is newer, keeps shortcuts and icons right, then starts the app exactly like its .cmd does. Works offline.
+// New versions: https://github.com/RGF21/rgf21/releases
 using System;
 using System.Diagnostics;
 using System.Drawing;
@@ -16,7 +16,7 @@ using System.Threading;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("RGF21")]
-[assembly: AssemblyDescription("RGF21 launcher and updater")]
+[assembly: AssemblyDescription("RGF21 launcher (free and open source, GPL-3.0)")]
 [assembly: AssemblyCompany("RGF21")]
 [assembly: AssemblyProduct("RGF21")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 RGF21")]
@@ -29,24 +29,10 @@ namespace CaliTweaks.Launcher
 {
     public static class Program
     {
-#if TESTV2
-        public const string LauncherVersion = "1.1.1";   // test build only
-#else
-        public const string LauncherVersion = "1.2.2";
-#endif
-#if TESTURL
-        static readonly string VersionUrl = Environment.GetEnvironmentVariable("CALI_TEST_VERSION_URL");   // test build only
-#else
-        const string VersionUrl = "https://rgf21.com/api/version";
-#endif
-        const string SiteUrl = "https://rgf21.com";
-        const int CheckTimeoutMs = 6000;
-        const int CheckTimeoutWithLocalMs = 4000;   // 1.2.2: an installed copy can start anyway, so don't wait as long
-        const int CheckCacheMinutes = 10;           // 1.2.2: a start within 10 minutes of a check that found nothing new skips it
+        public const string LauncherVersion = "2.0.0";
+        const string SiteUrl = "https://github.com/RGF21/rgf21/releases";
         const int WaitForWindowMs = 25000;          // 1.2.2: the splash stays up until RGF21's own window shows (at most this long)
-        const string IconsVersion = "1.2.1";        // the launcher version whose icons RefreshIcons installs (re-run only when they change)
-        const int DownloadTimeoutMs = 60000;
-        const long MaxDownload = 64L * 1024 * 1024;
+        const string IconsVersion = "2.0.0";        // the launcher version whose icons RefreshIcons installs (re-run only when they change)
 
         static string BaseDir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CaliTweaks"); } }
         static string AppDir { get { return Path.Combine(BaseDir, "app"); } }
@@ -114,73 +100,30 @@ namespace CaliTweaks.Launcher
             try { EnsureInstalledLauncher(); } catch (Exception ex) { Log("install launcher copy: " + ex.Message); }
 
             string local = UpdateCore.EffectiveLocalVersion(AppDir);
-            ReleaseInfo rel = null;
-            // 1.2.2: a check a few minutes ago found nothing new for this exact install - start right away.
-            bool skipCheck = !offline && !justUpdated && RecentCheckSaysUpToDate(local);
-            if (skipCheck) Log("version check skipped (checked in the last " + CheckCacheMinutes + " minutes)");
-
+            // 2.0.0: install the built-in app when nothing is installed or it is newer than the installed copy.
             while (true)
             {
-                if (!offline && !skipCheck && rel == null)
-                {
-                    Status("Checking for updates...", -1);
-                    try { rel = UpdateCore.ParseRelease(UpdateCore.HttpGetString(VersionUrl, local != null ? CheckTimeoutWithLocalMs : CheckTimeoutMs)); Log("server version " + rel.Version + " launcher " + rel.LauncherVersion); }
-                    catch (Exception ex) { Log("version check failed: " + ex.Message); }
-                }
-
-                // 1) Launcher self-update (only from a verified file, never twice in a row).
-                if (rel != null && !justUpdated && UpdateCore.IsNewer(rel.LauncherVersion, LauncherVersion) && UpdateCore.IsAllowedUrl(rel.LauncherUrl))
-                {
-                    try { if (SelfUpdate(rel)) return 0; }
-                    catch (Exception ex) { Log("self-update failed: " + ex.Message); }
-                }
-
-                // 2) App install / update.
                 string problem = null;
-                if (rel != null && UpdateCore.IsNewer(rel.Version, local))
+                try
                 {
-                    if (!UpdateCore.IsAllowedUrl(rel.Url)) problem = "the update address is not secure";
-                    else
+                    byte[] data; string version;
+                    if (EmbeddedApp(out data, out version) && (!File.Exists(AppCmd) || UpdateCore.IsNewer(version, local)))
                     {
-                        try
-                        {
-                            SetUpdate(local, rel.Version, "app");
-                            Status("Downloading", 0, 0, -1);
-                            var data = UpdateCore.HttpGetBytes(rel.Url, DownloadTimeoutMs, MaxDownload, (got, total) => Status(null, total > 0 ? (int)(got * 100 / total) : -1, got, total));
-                            Status("Verifying", -1);
-                            problem = UpdateCore.Verify(data, Keys.UpdatePublicKey, "app", rel.Version, rel.Sha256, rel.Signature);
-                            if (problem == null)
-                            {
-                                Status("Installing", 100);
-                                UpdateCore.InstallApp(AppDir, data, rel.Version);
-                                Log("installed app " + rel.Version);
-                                local = rel.Version;
-                            }
-                            else Log("REJECTED app download: " + problem);
-                        }
-                        catch (Exception ex) { problem = ex.Message; Log("app download failed: " + ex.Message); }
+                        SetUpdate(local, version, "app");
+                        Status("Installing", 100);
+                        UpdateCore.InstallApp(AppDir, data, version);
+                        Log("installed app " + version + " (built into the launcher)");
+                        local = version;
                     }
                 }
-
-                if (problem != null)
+                catch (Exception ex) { problem = ex.Message; Log("install failed: " + ex.Message); }
+                if (problem != null || !File.Exists(AppCmd))
                 {
                     bool has = File.Exists(AppCmd);
-                    var choice = PromptFail(has ? "Update couldn't finish" : "RGF21 could not be installed", FriendlyProblem(problem, has), has ? local : null);
-                    if (choice == PromptResult.Retry) { rel = null; skipCheck = false; ResetUi(); continue; }
+                    var choice = PromptFail(has ? "Update couldn't finish" : "RGF21 could not be installed", FriendlyProblem(problem ?? "", has), has ? local : null);
+                    if (choice == PromptResult.Retry) { ResetUi(); continue; }
                     if (!has) return 1;
                 }
-                else if (!File.Exists(AppCmd))
-                {
-                    string title = rel == null ? "Can't download RGF21" : "RGF21 could not be installed";
-                    string detail = rel == null
-                        ? "RGF21 needs an internet connection the first time it starts. Could not get the app from " + SiteUrl + ". Check your internet connection and try again."
-                        : "The download did not complete. Check your internet connection and try again.";
-                    var choice = PromptFail(title, detail, null);
-                    if (choice == PromptResult.Retry) { rel = null; skipCheck = false; ResetUi(); continue; }
-                    return 1;
-                }
-
-                if (problem == null && rel != null) RememberCheck(rel, local);
                 break;
             }
 
@@ -196,37 +139,20 @@ namespace CaliTweaks.Launcher
             return code;
         }
 
-        // ---------------- Version check cache (1.2.2) ----------------
-        // last-check.txt: UTC ticks | server app version | server launcher version | installed app version
-        static string CheckCacheFile { get { return Path.Combine(BaseDir, "last-check.txt"); } }
-
-        static bool RecentCheckSaysUpToDate(string local)
+        // ---------------- Built-in app (2.0.0) ----------------
+        /// <summary>The rgf21.cmd embedded at build time and its $AppVersion. False when the exe has none.</summary>
+        static bool EmbeddedApp(out byte[] data, out string version)
         {
-            try
+            data = null; version = null;
+            using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("RGF21.app.cmd"))
             {
-                if (local == null || !File.Exists(CheckCacheFile)) return false;
-                var p = File.ReadAllText(CheckCacheFile).Trim().Split('|');
-                if (p.Length != 4) return false;
-                long ticks;
-                if (!long.TryParse(p[0], NumberStyles.None, CultureInfo.InvariantCulture, out ticks)) return false;
-                var age = DateTime.UtcNow - new DateTime(ticks, DateTimeKind.Utc);
-                if (age < TimeSpan.Zero || age > TimeSpan.FromMinutes(CheckCacheMinutes)) return false;
-                if (p[3] != local) return false;                                   // the install changed since
-                if (UpdateCore.IsNewer(p[1], local)) return false;                 // an app update was waiting
-                if (UpdateCore.IsNewer(p[2], LauncherVersion)) return false;       // a launcher update was waiting
-                return true;
+                if (s == null) return false;
+                using (var ms = new MemoryStream()) { s.CopyTo(ms); data = ms.ToArray(); }
             }
-            catch { return false; }
-        }
-
-        static void RememberCheck(ReleaseInfo rel, string local)
-        {
-            try
-            {
-                if (local == null || UpdateCore.IsNewer(rel.Version, local) || UpdateCore.IsNewer(rel.LauncherVersion, LauncherVersion)) { File.Delete(CheckCacheFile); return; }
-                File.WriteAllText(CheckCacheFile, DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture) + "|" + rel.Version + "|" + (rel.LauncherVersion ?? "") + "|" + local);
-            }
-            catch { }
+            var m = System.Text.RegularExpressions.Regex.Match(System.Text.Encoding.ASCII.GetString(data), @"(?m)^\$AppVersion = '([0-9.]+)'");
+            if (!m.Success) throw new InvalidDataException("the built-in app has no version");
+            version = m.Groups[1].Value;
+            return true;
         }
 
         static void WaitForAppWindow(Process app)
@@ -251,17 +177,13 @@ namespace CaliTweaks.Launcher
         static string FriendlyProblem(string problem, bool hasCurrent)
         {
             string msg;
-            if (problem == "hash mismatch" || problem == "bad signature")
-                msg = "The download did not pass the security check (" + problem + ").";
-            else if (problem == "the update address is not secure")
-                msg = "The update address is not secure, so nothing was downloaded.";
-            else if (string.IsNullOrEmpty(problem) || problem == "empty download")
-                msg = "The download did not complete. Check your internet connection and try again.";
+            if (string.IsNullOrEmpty(problem))
+                msg = "The app could not be installed.";
             else
-                msg = problem + " Check your internet connection and try again.";
+                msg = "The app could not be installed: " + problem;
             if (hasCurrent) msg += " Your current version is still installed and will work as before.";
             else msg += " Nothing was installed.";
-            msg += " If this keeps happening, download RGF21 again from " + SiteUrl + " or ask in our Discord.";
+            msg += " If this keeps happening, download RGF21 again from " + SiteUrl + " or open an issue on GitHub.";
             return msg;
         }
 
@@ -289,30 +211,7 @@ namespace CaliTweaks.Launcher
             return 0;
         }
 
-        // ---------------- Self-update ----------------
-        static bool SelfUpdate(ReleaseInfo rel)
-        {
-            var exe = Application.ExecutablePath;
-            SetUpdate(LauncherVersion, rel.LauncherVersion, "launcher");
-            Status("Downloading", 0, 0, -1);
-            var data = UpdateCore.HttpGetBytes(rel.LauncherUrl, DownloadTimeoutMs, MaxDownload, (got, total) => Status(null, total > 0 ? (int)(got * 100 / total) : -1, got, total));
-            Status("Verifying", -1);
-            var problem = UpdateCore.Verify(data, Keys.UpdatePublicKey, "launcher", rel.LauncherVersion, rel.LauncherSha256, rel.LauncherSignature);
-            if (problem != null) { Log("REJECTED launcher download: " + problem); return false; }
-            Status("Installing", 100);
-            var fresh = exe + ".new";
-            var old = exe + ".old";
-            File.WriteAllBytes(fresh, data);
-            try { if (File.Exists(old)) File.Delete(old); } catch { old = exe + "." + DateTime.UtcNow.Ticks + ".old"; }
-            File.Move(exe, old);   // a running exe can be renamed, just not overwritten
-            try { File.Move(fresh, exe); }
-            catch { File.Move(old, exe); throw; }
-            Log("launcher updated to " + rel.LauncherVersion);
-            Status("Restarting", 100);
-            Process.Start(new ProcessStartInfo(exe, "--updated") { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) });
-            return true;
-        }
-
+        // ---------------- Leftovers of the old self-update ----------------
         static void CleanupOldExe()
         {
             try

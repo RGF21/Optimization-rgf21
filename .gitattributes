@@ -1,8 +1,2 @@
-* text=auto eol=lf
-# Store the Windows app byte-for-byte (CRLF), so it matches the published release hash.
-*.cmd -text
-*.png binary
-*.webp binary
-*.ico binary
-*.woff2 binary
-*.jpg binary
+# Store every file byte-for-byte (the Windows app and scripts use CRLF).
+* -text

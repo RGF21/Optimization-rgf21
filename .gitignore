@@ -1,40 +1,19 @@
-# Secrets and private data: NEVER commit
-.env
-.env.*
-!.env.example
-*.pem
-*.key
-*.pfx
-*.p12
-/server/data/
-/data/
-*.db
-*.db-*
-*.sqlite
-backups/
-
-# Private content (served only by the API)
-/server/premium/
-/server/free/
-
-# Release binaries and runtime output
-/server/downloads/
+# Build output (rebuild with build/build.py and app/launcher/build.sh)
+/release/
 app/launcher/out/
 app/launcher/obj/
 app/launcher/bin/
 app/launcher/tests/obj/
 app/launcher/tests/bin/
-app/launcher/tests/fixture.cmd
-app/launcher/tests/fixtures.json
 *.exe
+!rgf21-os/src/Executables/Windows/Modules/nvidiaProfileInspector.exe
 
-# Node / tooling
-node_modules/
-.npm/
-npm-debug.log*
-*.log
-.DS_Store
-Thumbs.db
-
-# Extractor backup of the pre-rewrite app (full copy, do not commit)
-tools/asset-originals/rgf21.cmd.before-step1
+# Never commit secrets or private data
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+*.db
+*.sqlite

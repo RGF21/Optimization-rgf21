@@ -1,0 +1,3295 @@
+[
+  {
+    "Id": "nv-latency",
+    "Cat": "NVIDIA",
+    "Name": "Low latency mode: On",
+    "Level": "Safe",
+    "Rec": true,
+    "Section": "Profile",
+    "Desc": "The CPU prepares only one frame ahead of the graphics card, which cuts input delay in games without NVIDIA Reflex. It's the value NVIDIA itself ships for CS, Apex and PUBG, and the strongest this driver accepts: its settings have no Ultra mode. Games with Reflex, like Fortnite, use Reflex instead.",
+    "Missing": "Couldn't read the NVIDIA driver settings on this PC. Reinstalling the NVIDIA driver usually fixes this.",
+    "Nv": {
+      "Id": {
+        "$long": "8102046"
+      },
+      "On": {
+        "$long": "1"
+      },
+      "Label": "Low latency mode (max pre-rendered frames)",
+      "Games": false,
+      "OffText": "Off (the game decides)",
+      "OnText": "On (1 frame)"
+    }
+  },
+  {
+    "Id": "nv-power",
+    "Cat": "NVIDIA",
+    "Name": "Power management: prefer maximum performance",
+    "Level": "Safe",
+    "Rec": true,
+    "Section": "Profile",
+    "Desc": "Set in your games' own NVIDIA profiles: the card keeps its full clock speed in menus and quiet scenes, so frame times don't spike when the action starts. Discord, browsers and the desktop keep the normal setting and still idle quietly.",
+    "Missing": "None of your installed Epic or Steam games has an NVIDIA profile to set this in.",
+    "Nv": {
+      "Id": {
+        "$long": "274197361"
+      },
+      "On": {
+        "$long": "1"
+      },
+      "Label": "Power management mode",
+      "Games": true,
+      "OffText": "Normal",
+      "OnText": "Prefer maximum performance"
+    }
+  },
+  {
+    "Id": "nv-refresh",
+    "Cat": "NVIDIA",
+    "Name": "Preferred refresh rate: highest available",
+    "Level": "Safe",
+    "Rec": true,
+    "Section": "Profile",
+    "Desc": "Fullscreen games run at your monitor's highest refresh rate, even ones that ask for less, like 60 Hz.",
+    "Missing": "Couldn't read the NVIDIA driver settings on this PC. Reinstalling the NVIDIA driver usually fixes this.",
+    "Nv": {
+      "Id": {
+        "$long": "6600001"
+      },
+      "On": {
+        "$long": "1"
+      },
+      "Label": "Preferred refresh rate",
+      "Games": false,
+      "OffText": "Application-controlled",
+      "OnText": "Highest available"
+    }
+  },
+  {
+    "Id": "nv-vsync",
+    "Cat": "NVIDIA",
+    "Name": "Vertical sync: force off",
+    "Level": "Moderate",
+    "Rec": false,
+    "Section": "Advanced",
+    "Desc": "No game can turn V-Sync on, for the lowest possible delay, but you may see tearing. With G-SYNC, leave this off: G-SYNC works best with V-Sync allowed and FPS capped a few frames under your refresh rate.",
+    "Missing": "Couldn't read the NVIDIA driver settings on this PC. Reinstalling the NVIDIA driver usually fixes this.",
+    "Nv": {
+      "Id": {
+        "$long": "11041231"
+      },
+      "On": {
+        "$long": "138504007"
+      },
+      "Label": "Vertical sync",
+      "Games": false,
+      "OffText": "Use the 3D application setting",
+      "OnText": "Force off"
+    }
+  },
+  {
+    "Id": "nv-power-all",
+    "Cat": "NVIDIA",
+    "Name": "Maximum performance everywhere",
+    "Level": "Moderate",
+    "Rec": false,
+    "Section": "Advanced",
+    "Desc": "Prefer maximum performance in the global profile too, so games the app can't find (Riot, Battle.net, EA, Minecraft and others) also keep full clocks. The catch: Discord, Chrome and Edge count as 3D apps, so while they're open the card idles at full clocks, using more power and running warmer.",
+    "Missing": "Couldn't read the NVIDIA driver settings on this PC. Reinstalling the NVIDIA driver usually fixes this.",
+    "Nv": {
+      "Id": {
+        "$long": "274197361"
+      },
+      "On": {
+        "$long": "1"
+      },
+      "Label": "Power management mode",
+      "Games": false,
+      "OffText": "Normal",
+      "OnText": "Prefer maximum performance"
+    }
+  },
+  {
+    "Id": "nv-texture",
+    "Cat": "NVIDIA",
+    "Name": "Texture filtering: high performance",
+    "Level": "Safe",
+    "Rec": false,
+    "Section": "Advanced",
+    "Desc": "Slightly cheaper texture filtering for a small FPS gain. Surfaces seen at a steep angle look a little softer.",
+    "Missing": "Couldn't read the NVIDIA driver settings on this PC. Reinstalling the NVIDIA driver usually fixes this.",
+    "Nv": {
+      "Id": {
+        "$long": "13510289"
+      },
+      "On": {
+        "$long": "20"
+      },
+      "Label": "Texture filtering - Quality",
+      "Games": false,
+      "OffText": "Quality",
+      "OnText": "High performance"
+    }
+  },
+  {
+    "Id": "nv-dlss",
+    "Cat": "NVIDIA",
+    "Name": "DLSS: newest model in every game",
+    "Level": "Moderate",
+    "Rec": false,
+    "Section": "Advanced",
+    "Desc": "Games with DLSS use NVIDIA's newest upscaling model, like \"DLSS Override: Latest\" in the NVIDIA App. Much sharper at the same DLSS mode, so you can pick a faster mode for more FPS; on its own it costs a few % against the old model. Some games ignore it.",
+    "Missing": "Couldn't read the NVIDIA driver settings on this PC. Reinstalling the NVIDIA driver usually fixes this.",
+    "Nv": [
+      {
+        "Id": {
+          "$long": "283385345"
+        },
+        "On": {
+          "$long": "1"
+        },
+        "Label": "DLSS-SR override",
+        "Games": false,
+        "OffText": "Disabled",
+        "OnText": "Enabled"
+      },
+      {
+        "Id": {
+          "$long": "283385331"
+        },
+        "On": {
+          "$long": "16777215"
+        },
+        "Label": "DLSS-SR preset",
+        "Games": false,
+        "OffText": "Off (the game decides)",
+        "OnText": "Latest"
+      }
+    ]
+  },
+  {
+    "Id": "nv-shadercache",
+    "Cat": "NVIDIA",
+    "Name": "Shader cache: unlimited",
+    "Level": "Safe",
+    "Rec": false,
+    "Section": "Advanced",
+    "Desc": "The driver never throws compiled shaders away to make room, so games you come back to don't stutter while they recompile. The default already allows 16 GB; this matters if you play many big games.",
+    "Missing": "Couldn't read the NVIDIA driver settings on this PC. Reinstalling the NVIDIA driver usually fixes this.",
+    "Nv": {
+      "Id": {
+        "$long": "11306135"
+      },
+      "On": {
+        "$long": "4294967295"
+      },
+      "Label": "Shader disk cache maximum size",
+      "Games": false,
+      "OffText": "16 GB",
+      "OnText": "Unlimited"
+    }
+  },
+  {
+    "Id": "nv-opengl-frames",
+    "Cat": "NVIDIA",
+    "Name": "OpenGL games: 1 frame queued",
+    "Level": "Safe",
+    "Rec": false,
+    "Section": "Advanced",
+    "Desc": "Low latency mode for OpenGL games (Minecraft Java and others): they queue one frame ahead instead of two, for less input delay.",
+    "Missing": "Couldn't read the NVIDIA driver settings on this PC. Reinstalling the NVIDIA driver usually fixes this.",
+    "Nv": {
+      "Id": {
+        "$long": "546199011"
+      },
+      "On": {
+        "$long": "1"
+      },
+      "Label": "Maximum frames allowed (OpenGL)",
+      "Games": false,
+      "OffText": "2",
+      "OnText": "1"
+    }
+  },
+  {
+    "Id": "nv-threaded",
+    "Cat": "NVIDIA",
+    "Name": "Threaded optimization: On",
+    "Level": "Safe",
+    "Rec": false,
+    "Section": "Advanced",
+    "Desc": "The driver always spreads its work over several CPU cores in OpenGL games instead of deciding per game. Helps CPU-limited OpenGL games; if an old one runs worse, turn it off.",
+    "Missing": "Couldn't read the NVIDIA driver settings on this PC. Reinstalling the NVIDIA driver usually fixes this.",
+    "Nv": {
+      "Id": {
+        "$long": "549528094"
+      },
+      "On": {
+        "$long": "1"
+      },
+      "Label": "Threaded optimization",
+      "Games": false,
+      "OffText": "Auto",
+      "OnText": "On"
+    }
+  },
+  {
+    "Id": "nv-present",
+    "Cat": "NVIDIA",
+    "Name": "Vulkan and OpenGL present through DirectX",
+    "Level": "Safe",
+    "Rec": false,
+    "Section": "Advanced",
+    "Desc": "Vulkan and OpenGL games hand their frames to Windows the DirectX way, so in borderless windows they get the same low-latency path as DirectX games, plus G-SYNC and Auto HDR.",
+    "Missing": "Couldn't read the NVIDIA driver settings on this PC. Reinstalling the NVIDIA driver usually fixes this.",
+    "Nv": {
+      "Id": {
+        "$long": "550932728"
+      },
+      "On": {
+        "$long": "1"
+      },
+      "Label": "Vulkan/OpenGL present method",
+      "Games": false,
+      "OffText": "Auto",
+      "OnText": "Prefer layered on DXGI Swapchain"
+    }
+  },
+  {
+    "Id": "nv-telemetry",
+    "Cat": "NVIDIA",
+    "Name": "NVIDIA telemetry off",
+    "Level": "Safe",
+    "Rec": true,
+    "Section": "Debloat",
+    "Desc": "Sets the opt-out switches NVIDIA's driver and Control Panel check before they send usage data. Nothing you use changes.",
+    "Reg": [
+      {
+        "P": "HKLM:\\SOFTWARE\\NVIDIA Corporation\\NvControlPanel2\\Client",
+        "N": "OptInOrOutPreference",
+        "On": 0,
+        "Off": null,
+        "T": "DWord"
+      },
+      {
+        "P": "HKLM:\\SOFTWARE\\NVIDIA Corporation\\Global\\FTS",
+        "N": "EnableRID44231",
+        "On": 0,
+        "Off": null,
+        "T": "DWord"
+      },
+      {
+        "P": "HKLM:\\SOFTWARE\\NVIDIA Corporation\\Global\\FTS",
+        "N": "EnableRID64640",
+        "On": 0,
+        "Off": null,
+        "T": "DWord"
+      },
+      {
+        "P": "HKLM:\\SOFTWARE\\NVIDIA Corporation\\Global\\FTS",
+        "N": "EnableRID66610",
+        "On": 0,
+        "Off": null,
+        "T": "DWord"
+      },
+      {
+        "P": "HKLM:\\SYSTEM\\CurrentControlSet\\Services\\nvlddmkm\\Global\\Startup",
+        "N": "SendTelemetryData",
+        "On": 0,
+        "Off": null,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "nv-ansel",
+    "Cat": "NVIDIA",
+    "Name": "Ansel off",
+    "Level": "Safe",
+    "Rec": true,
+    "Section": "Debloat",
+    "Desc": "Set in your games' own NVIDIA profiles: NVIDIA's photo-mode hooks (Ansel) stay out of your games. Only the NVIDIA App overlay uses them. (Newer NVIDIA drivers don't allow turning Ansel off globally.)",
+    "Missing": "None of your installed Epic or Steam games has an NVIDIA profile, or your NVIDIA driver doesn't allow turning Ansel off.",
+    "Nv": {
+      "Id": {
+        "$long": "276158834"
+      },
+      "On": {
+        "$long": "0"
+      },
+      "Label": "Enable Ansel",
+      "Games": true,
+      "OffText": "On",
+      "OnText": "Off"
+    }
+  },
+  {
+    "Id": "nv-tasks",
+    "Cat": "NVIDIA",
+    "Name": "NVIDIA telemetry and update tasks off",
+    "Level": "Safe",
+    "Rec": true,
+    "Section": "Debloat",
+    "Desc": "The crash and usage reporters, profile updater and update checks that GeForce Experience, the NVIDIA App and older drivers add, plus the old NVIDIA telemetry service.",
+    "Info": [
+      "Scheduled tasks NvTm*, NvProfileUpdater*, NvDriverUpdateCheck*, NvNodeLauncher*, NvBatteryBoostCheck* and the",
+      "NVIDIA App / GeForce Experience SelfUpdate tasks = Disabled; service NvTelemetryContainer = Disabled   (default: enabled, Automatic)"
+    ],
+    "Missing": "Your driver didn't install any, so there is nothing to turn off.",
+    "Available": {
+      "$ps": "@(Get-NvTasks).Count -gt 0 -or [bool](Get-Service NvTelemetryContainer -ErrorAction SilentlyContinue)"
+    },
+    "Detect": {
+      "$ps": "$svc = Get-Service NvTelemetryContainer -ErrorAction SilentlyContinue\n              (-not $svc -or $svc.StartType -eq 'Disabled') -and -not (Get-NvTasks | Where-Object State -ne 'Disabled')"
+    },
+    "Apply": {
+      "$ps": "foreach ($t in Get-NvTasks -Fresh) { $t | Disable-ScheduledTask | Out-Null }\n              if (Get-Service NvTelemetryContainer -ErrorAction SilentlyContinue) {\n                  Set-ServiceStart 'NvTelemetryContainer' 'disabled'\n                  Stop-Service NvTelemetryContainer -Force -NoWait -ErrorAction SilentlyContinue }"
+    },
+    "Revert": {
+      "$ps": "foreach ($t in Get-NvTasks -Fresh) { $t | Enable-ScheduledTask | Out-Null }\n              if (Get-Service NvTelemetryContainer -ErrorAction SilentlyContinue) { Set-ServiceStart 'NvTelemetryContainer' 'auto' }"
+    }
+  },
+  {
+    "Id": "nv-contextmenu",
+    "Cat": "NVIDIA",
+    "Name": "NVIDIA Control Panel off the desktop menu",
+    "Level": "Safe",
+    "Rec": {
+      "$ps": "-not (Test-NvControlPanel)"
+    },
+    "Section": "Debloat",
+    "Desc": "Removes \"NVIDIA Control Panel\" from the desktop's right-click menu. Recommended when the Control Panel isn't installed, because the entry then has nothing to open.",
+    "Reg": [
+      {
+        "P": "HKCU:\\Software\\NVIDIA Corporation\\Global\\NvCplApi\\Policies",
+        "N": "ContextUIPolicy",
+        "On": 0,
+        "Off": null,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "nv-hdaudio",
+    "Cat": "NVIDIA",
+    "Name": "NVIDIA HD Audio off",
+    "Level": "Moderate",
+    "Rec": false,
+    "Section": "Debloat",
+    "Desc": "Turns off the sound device on your graphics card, which plays sound through your monitor or TV over HDMI or DisplayPort. Only do this if your sound comes from a headset or speakers plugged into the PC: one less audio driver loaded.",
+    "Info": "Disable-PnpDevice on the NVIDIA High Definition Audio device   (off runs Enable-PnpDevice)",
+    "Missing": "There's no NVIDIA sound device on this PC.",
+    "Available": {
+      "$ps": "@(Get-NvAudioDevices).Count -gt 0"
+    },
+    "Detect": {
+      "$ps": "-not (Get-NvAudioDevices | Where-Object { $_.ConfigManagerErrorCode -ne 22 })"
+    },
+    "Apply": {
+      "$ps": "Clear-PackDeviceCache; foreach ($d in Get-NvAudioDevices) { if ($d.ConfigManagerErrorCode -ne 22) { Disable-PnpDevice -InstanceId $d.InstanceId -Confirm:$false } }; Clear-PackDeviceCache"
+    },
+    "Revert": {
+      "$ps": "Clear-PackDeviceCache; foreach ($d in Get-NvAudioDevices) { if ($d.ConfigManagerErrorCode -eq 22) { Enable-PnpDevice -InstanceId $d.InstanceId -Confirm:$false } }; Clear-PackDeviceCache"
+    }
+  },
+  {
+    "Id": "nv-container",
+    "Cat": "NVIDIA",
+    "Name": "NVIDIA Display Container off (retired)",
+    "Level": "Advanced",
+    "Rec": false,
+    "Section": "Retired",
+    "Desc": "RGF21 no longer offers this. It is still on for this PC - click Undo and apply to set the service back to Automatic, then restart. Turning off the NVIDIA Display Container stops the NVIDIA Control Panel and NVIDIA App from opening and can stop display settings such as G-SYNC and colour from being applied, for no measurable gain in games.",
+    "Missing": "Turning off the NVIDIA Display Container stops the NVIDIA Control Panel and NVIDIA App from opening and can stop display settings such as G-SYNC and colour from being applied, for no measurable gain in games.",
+    "Svc": [
+      {
+        "N": "NVDisplay.ContainerLocalSystem",
+        "D": "auto"
+      }
+    ],
+    "Cpu": "Retired"
+  },
+  {
+    "Id": "nv-app",
+    "Cat": "NVIDIA",
+    "Name": "NVIDIA App off (stays installed)",
+    "Level": "Advanced",
+    "Rec": false,
+    "After": "restart",
+    "Section": "Debloat",
+    "Desc": "Stops the NVIDIA App's background containers, its overlay and the FrameView service without uninstalling it, which frees the memory shown above. The App, its overlay, Instant Replay and its driver update notices don't work until you turn this back off. The settings on this page don't need the App.",
+    "Missing": "The NVIDIA App isn't installed.",
+    "Svc": [
+      {
+        "N": "NvContainerLocalSystem",
+        "D": "auto"
+      },
+      {
+        "N": "FvSvc",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "nv-netservice",
+    "Cat": "NVIDIA",
+    "Name": "NVIDIA network service off",
+    "Level": "Moderate",
+    "Rec": true,
+    "After": "restart",
+    "Section": "Debloat",
+    "Desc": "Stops NvContainerNetworkService, the background service the NVIDIA App uses to sign in, sync settings and phone home. Your driver and games are unaffected; the NVIDIA App just can't log in or check for updates until you turn this back off.",
+    "Missing": "This service isn't on this PC.",
+    "Svc": [
+      {
+        "N": "NvContainerNetworkService",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "nv-gamestream",
+    "Cat": "NVIDIA",
+    "Name": "NVIDIA GameStream service off",
+    "Level": "Safe",
+    "Rec": true,
+    "Section": "Debloat",
+    "Desc": "Turns off the old NVIDIA Streamer service that powered GameStream to Shield devices. NVIDIA discontinued GameStream, so nothing modern uses it - it just sits running in the background.",
+    "Missing": "Your driver doesn't have the GameStream service.",
+    "Svc": [
+      {
+        "N": "NvStreamSvc",
+        "D": "auto"
+      }
+    ]
+  },
+  {
+    "Id": "nv-tray",
+    "Cat": "NVIDIA",
+    "Name": "NVIDIA tray icon off",
+    "Level": "Safe",
+    "Rec": true,
+    "Section": "Debloat",
+    "Desc": "Stops the old NVIDIA Settings icon starting in the notification area at sign-in. The Control Panel still opens from the desktop right-click menu.",
+    "Missing": "The classic NVIDIA tray isn't on this PC.",
+    "Available": {
+      "$ps": "Test-Path 'HKCU:\\Software\\NVIDIA Corporation\\NvTray'"
+    },
+    "Reg": [
+      {
+        "P": "HKCU:\\Software\\NVIDIA Corporation\\NvTray",
+        "N": "StartOnLogin",
+        "On": 0,
+        "Off": 1,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "nv-rm-cleanup",
+    "Cat": "NVIDIA",
+    "Name": "Remove risky NVIDIA driver registry tweaks",
+    "Level": "Safe",
+    "Rec": true,
+    "After": "restart",
+    "Section": "Debloat",
+    "Desc": "Removes undocumented NVIDIA driver registry values that \"NVIDIA regs\" scripts add, including the old RGF21 Toolkit's NVIDIA Regs.bat: forced maximum P-state, power and clock gating off, PCIe link power and thermal policy overrides, HDCP off, DPC and preemption changes. NVIDIA doesn't document them, most were made for older cards, and they can make frame pacing and mouse feel worse on current drivers. Your driver goes back to how NVIDIA ships it. Everything removed is saved first, so Undo puts it back exactly.",
+    "Info": [
+      "Looks in HKLM\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318} (every NVIDIA adapter key, plus the class key itself, where a script that can't find the card writes), Services\\nvlddmkm (and Parameters, Global\\NVTweak, NVAPI) and Control\\GraphicsDrivers (and Power, Scheduler).",
+      "Removes only these value names when present: the 68 values of the RGF21 Toolkit's NVIDIA Regs.bat (RmPowerFeature, RMElcg/RMBlcg/RMSlcg/RMElpg/RMFspg, DisableDynamicPstate, RMHdcpKeyglobZero, RMDisablePerIntrDPCQueueing, RmGpsPsEnablePerCpuCoreDpc, RMDisableEDC, RmDisableACPI, ...) and common preemption / PowerMizer values (DisablePreemption, DisableCudaContextPreemption, EnableMidBufferPreemption, EnableMidGfxPreemption, EnableCEPreemption, EnablePreemption, PowerMizerEnable, PowerMizerLevel, PowerMizerLevelAC, PerfLevelSrc, DisableWriteCombining).",
+      "Saved first to %LOCALAPPDATA%\\cali tweaks\\nv-rm-removed.json; Undo writes exactly those values back. Restart afterwards: the driver reads them at boot."
+    ],
+    "Available": {
+      "$ps": "@(Get-NvRmFound).Count -gt 0 -or (Test-Path -LiteralPath $nvRmBackupFile)"
+    },
+    "Missing": "No leftover NVIDIA driver registry tweaks on this PC - nothing to remove.",
+    "Detect": {
+      "$ps": "Test-NvRmClean"
+    },
+    "Apply": {
+      "$ps": "Remove-NvRmTweaks"
+    },
+    "Revert": {
+      "$ps": "Restore-NvRmTweaks"
+    }
+  },
+  {
+    "Id": "amd-flipqueue",
+    "Cat": "AMD",
+    "Name": "Flip queue size: 1 frame (retired)",
+    "Level": "Moderate",
+    "Rec": false,
+    "Desc": "RGF21 no longer offers this: it did nothing measurable on Windows 10/11. It is still on for this PC - turn it off and apply to put the Windows default back. Current Radeon drivers no longer read this old flip-queue value for DirectX 10/11/12 games. Use Radeon Anti-Lag in AMD Software instead - it does the same job and works.",
+    "Missing": "Current Radeon drivers no longer read this old flip-queue value for DirectX 10/11/12 games. Use Radeon Anti-Lag in AMD Software instead - it does the same job and works.",
+    "Reg": {
+      "$ps": "foreach ($k in Get-AmdGpuKeys) { RegEntry \"$k\\UMD\" 'FlipQueueSize' (AmdText '1') $null 'Binary' }"
+    },
+    "Section": "Retired",
+    "Cpu": "Retired"
+  },
+  {
+    "Id": "amd-ulps",
+    "Cat": "AMD",
+    "Name": "ULPS off (card never powers down)",
+    "Level": "Moderate",
+    "Rec": false,
+    "After": "restart",
+    "Desc": "Ultra Low Power State parks the card when it's idle. Off stops the clock drops and wake-up stutter some Radeon laptops and multi-GPU PCs get, at the cost of a little more power at idle.",
+    "Missing": "No AMD Radeon driver on this PC.",
+    "Reg": {
+      "$ps": "foreach ($k in Get-AmdGpuKeys) { RegEntry $k 'EnableUlps' 0 1 }"
+    }
+  },
+  {
+    "Id": "amd-deepsleep",
+    "Cat": "AMD",
+    "Name": "Core clock deep sleep off",
+    "Level": "Advanced",
+    "Rec": false,
+    "After": "restart",
+    "Desc": "The GPU core never drops into its deepest sleep clock between frames, so frame times stay steady in light or menu-heavy games. The card idles warmer and louder; turn it back off if you notice.",
+    "Missing": "No AMD Radeon driver on this PC.",
+    "Reg": {
+      "$ps": "foreach ($k in Get-AmdGpuKeys) { RegEntry $k 'PP_SclkDeepSleepDisable' 1 $null }"
+    }
+  },
+  {
+    "Id": "amd-powergating",
+    "Cat": "AMD",
+    "Name": "DMA power gating off",
+    "Level": "Advanced",
+    "Rec": false,
+    "After": "restart",
+    "Desc": "Keeps the card's copy engine powered instead of switching it off between transfers, removing a small wake-up delay when games stream textures. Slightly more idle power.",
+    "Missing": "No AMD Radeon driver on this PC.",
+    "Reg": {
+      "$ps": "foreach ($k in Get-AmdGpuKeys) { RegEntry $k 'DisableDrmdmaPowerGating' 1 $null }"
+    }
+  },
+  {
+    "Id": "amd-stutter",
+    "Cat": "AMD",
+    "Name": "Memory stutter mode off",
+    "Level": "Advanced",
+    "Rec": false,
+    "After": "restart",
+    "Desc": "Stops the display engine pausing video memory to save power at idle. Can fix flicker or brief black screens on high refresh-rate monitors; uses a little more power.",
+    "Missing": "No AMD Radeon driver on this PC.",
+    "Reg": {
+      "$ps": "foreach ($k in Get-AmdGpuKeys) { RegEntry $k 'StutterMode' 0 $null }"
+    }
+  },
+  {
+    "Id": "amd-tasks",
+    "Cat": "AMD",
+    "Name": "AMD telemetry and update tasks off",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "The update checks, AMD Link updater and the AMD User Experience Program that Radeon Software adds. Driver settings and games are not affected; you can still update from Radeon Software.",
+    "Info": "Scheduled tasks AMDInstallLauncher, AMDLinkUpdate, ModifyLinkUpdate, AMDAutoUpdate, AUEPLauncher, StartAUEP = Disabled   (default: enabled)",
+    "Missing": "Radeon Software didn't install any, so there is nothing to turn off.",
+    "Available": {
+      "$ps": "@(Get-AmdTasks $amdUpdateTasks).Count -gt 0"
+    },
+    "Detect": {
+      "$ps": "-not (Get-AmdTasks $amdUpdateTasks | Where-Object State -ne 'Disabled')"
+    },
+    "Apply": {
+      "$ps": "foreach ($t in Get-AmdTasks -Fresh $amdUpdateTasks) { $t | Disable-ScheduledTask | Out-Null }"
+    },
+    "Revert": {
+      "$ps": "foreach ($t in Get-AmdTasks -Fresh $amdUpdateTasks) { $t | Enable-ScheduledTask | Out-Null }"
+    }
+  },
+  {
+    "Id": "amd-startup",
+    "Cat": "AMD",
+    "Name": "Radeon Software doesn't start with Windows",
+    "Level": "Moderate",
+    "Rec": false,
+    "Desc": "Radeon Software and its recorder stay closed until you open them. Settings saved in the driver still apply in every game, but the overlay, hotkeys, Instant Replay and per-game profiles that need the app don't work until you start it.",
+    "Info": "Scheduled tasks StartCN, StartCNBM, StartDVR = Disabled   (default: enabled)",
+    "Missing": "Radeon Software isn't set to start with Windows.",
+    "Available": {
+      "$ps": "@(Get-AmdTasks $amdStartupTasks).Count -gt 0"
+    },
+    "Detect": {
+      "$ps": "-not (Get-AmdTasks $amdStartupTasks | Where-Object State -ne 'Disabled')"
+    },
+    "Apply": {
+      "$ps": "foreach ($t in Get-AmdTasks -Fresh $amdStartupTasks) { $t | Disable-ScheduledTask | Out-Null }"
+    },
+    "Revert": {
+      "$ps": "foreach ($t in Get-AmdTasks -Fresh $amdStartupTasks) { $t | Enable-ScheduledTask | Out-Null }"
+    }
+  },
+  {
+    "Id": "amd-crashdefender",
+    "Cat": "AMD",
+    "Name": "AMD Crash Defender off",
+    "Level": "Moderate",
+    "Rec": false,
+    "Desc": "The service that collects a report and recovers the screen after a driver crash. Off frees a little memory; after a crash you may need to restart the PC instead of the driver recovering on its own.",
+    "Missing": "Your driver doesn't have this service.",
+    "Svc": [
+      {
+        "N": "AMD Crash Defender Service",
+        "D": "auto"
+      }
+    ]
+  },
+  {
+    "Id": "amd-external",
+    "Cat": "AMD",
+    "Name": "AMD External Events Utility off",
+    "Level": "Advanced",
+    "Rec": false,
+    "After": "restart",
+    "Desc": "Handles display events for the driver. Some FreeSync monitors, Radeon hotkeys and brightness keys on laptops need it, so only turn it off if you use none of those and check FreeSync still shows as active afterwards.",
+    "Missing": "Your driver doesn't have this service.",
+    "Svc": [
+      {
+        "N": "AMD External Events Utility",
+        "D": "auto"
+      }
+    ]
+  },
+  {
+    "Id": "amd-hdaudio",
+    "Cat": "AMD",
+    "Name": "AMD HD Audio off",
+    "Level": "Moderate",
+    "Rec": false,
+    "Desc": "Turns off the sound device on your graphics card, which plays sound through your monitor or TV over HDMI or DisplayPort. Only do this if your sound comes from a headset or speakers plugged into the PC.",
+    "Info": "Disable-PnpDevice on the AMD High Definition Audio device   (off runs Enable-PnpDevice)",
+    "Missing": "There's no AMD sound device on this PC.",
+    "Available": {
+      "$ps": "@(Get-AmdAudioDevices).Count -gt 0"
+    },
+    "Detect": {
+      "$ps": "-not (Get-AmdAudioDevices | Where-Object { $_.ConfigManagerErrorCode -ne 22 })"
+    },
+    "Apply": {
+      "$ps": "Clear-PackDeviceCache; foreach ($d in Get-AmdAudioDevices) { if ($d.ConfigManagerErrorCode -ne 22) { Disable-PnpDevice -InstanceId $d.InstanceId -Confirm:$false } }; Clear-PackDeviceCache"
+    },
+    "Revert": {
+      "$ps": "Clear-PackDeviceCache; foreach ($d in Get-AmdAudioDevices) { if ($d.ConfigManagerErrorCode -eq 22) { Enable-PnpDevice -InstanceId $d.InstanceId -Confirm:$false } }; Clear-PackDeviceCache"
+    }
+  },
+  {
+    "Id": "fn-vsync",
+    "Cat": "Fortnite",
+    "Name": "V-Sync off",
+    "Level": "Safe",
+    "Rec": true,
+    "Section": "Competitive",
+    "Desc": "Frames go out the moment they're ready instead of waiting for the screen.",
+    "Missing": "Fortnite's settings file wasn't found. Start Fortnite once, then check again.",
+    "Ini": [
+      {
+        "On": "False",
+        "Off": "True",
+        "S": "/Script/FortniteGame.FortGameUserSettings",
+        "K": "bUseVSync"
+      }
+    ]
+  },
+  {
+    "Id": "fn-dynres",
+    "Cat": "Fortnite",
+    "Name": "Dynamic resolution off",
+    "Level": "Safe",
+    "Rec": true,
+    "Section": "Competitive",
+    "Desc": "The picture never drops to a lower resolution when FPS dips, so far-away players stay sharp.",
+    "Missing": "Fortnite's settings file wasn't found. Start Fortnite once, then check again.",
+    "Ini": [
+      {
+        "On": "False",
+        "Off": "True",
+        "S": "/Script/FortniteGame.FortGameUserSettings",
+        "K": "bUseDynamicResolution"
+      }
+    ]
+  },
+  {
+    "Id": "fn-mouse",
+    "Cat": "Fortnite",
+    "Name": "Mouse acceleration off",
+    "Level": "Safe",
+    "Rec": true,
+    "Section": "Competitive",
+    "Desc": "Fortnite follows your mouse's raw movement: the same hand movement always turns the same distance, however fast you flick. Aim and muscle memory depend on it.",
+    "Missing": "Fortnite's settings file wasn't found. Start Fortnite once, then check again.",
+    "Ini": [
+      {
+        "On": "True",
+        "Off": "False",
+        "S": "/Script/FortniteGame.FortGameUserSettings",
+        "K": "bDisableMouseAcceleration"
+      }
+    ]
+  },
+  {
+    "Id": "fn-energy",
+    "Cat": "Fortnite",
+    "Name": "Energy saving off",
+    "Level": "Safe",
+    "Rec": true,
+    "Section": "Competitive",
+    "Desc": "Fortnite doesn't lower its frame rate when you leave the mouse alone for a while or switch to another window.",
+    "Missing": "Fortnite's settings file wasn't found. Start Fortnite once, then check again.",
+    "Ini": [
+      {
+        "On": "False",
+        "Off": "True",
+        "S": "/Script/FortniteGame.FortGameUserSettings",
+        "K": "bIsEnergySavingEnabledIdle"
+      },
+      {
+        "On": "False",
+        "Off": "True",
+        "S": "/Script/FortniteGame.FortGameUserSettings",
+        "K": "bIsEnergySavingEnabledFocusLoss"
+      }
+    ]
+  },
+  {
+    "Id": "fn-lowgfx",
+    "Cat": "Fortnite",
+    "Name": "Lumen, Nanite and anti-aliasing off",
+    "Level": "Moderate",
+    "Rec": true,
+    "Section": "Graphics",
+    "Desc": "Global illumination, reflections, Nanite, foliage, shading detail and anti-aliasing at their lowest: the heaviest graphics features, mostly in DirectX 12. Off gives the most FPS and a cleaner picture.",
+    "Missing": "Fortnite's settings file wasn't found. Start Fortnite once, then check again.",
+    "Ini": [
+      {
+        "On": 0,
+        "Off": null,
+        "S": "ScalabilityGroups",
+        "K": "sg.AntiAliasingQuality"
+      },
+      {
+        "On": 0,
+        "Off": null,
+        "S": "ScalabilityGroups",
+        "K": "sg.FoliageQuality"
+      },
+      {
+        "On": 0,
+        "Off": null,
+        "S": "ScalabilityGroups",
+        "K": "sg.GlobalIlluminationQuality"
+      },
+      {
+        "On": 0,
+        "Off": null,
+        "S": "ScalabilityGroups",
+        "K": "sg.ReflectionQuality"
+      },
+      {
+        "On": 0,
+        "Off": null,
+        "S": "ScalabilityGroups",
+        "K": "sg.ShadingQuality"
+      },
+      {
+        "On": "Disabled",
+        "Off": null,
+        "S": "/Script/FortniteGame.FortGameUserSettings",
+        "K": "FortAntiAliasingMethod"
+      },
+      {
+        "On": "False",
+        "Off": null,
+        "S": "/Script/FortniteGame.FortGameUserSettings",
+        "K": "bUseNanite"
+      },
+      {
+        "On": 0,
+        "Off": null,
+        "S": "/Script/FortniteGame.FortGameUserSettings",
+        "K": "DesiredGlobalIlluminationQuality"
+      },
+      {
+        "On": 0,
+        "Off": null,
+        "S": "/Script/FortniteGame.FortGameUserSettings",
+        "K": "DesiredReflectionQuality"
+      }
+    ]
+  },
+  {
+    "Id": "fn-motionblur",
+    "Cat": "Fortnite",
+    "Name": "Motion blur off",
+    "Level": "Safe",
+    "Rec": true,
+    "Section": "Graphics",
+    "Desc": "The picture stays sharp while you turn, so you can spot players mid-flick.",
+    "Missing": "Fortnite's settings file wasn't found. Start Fortnite once, then check again.",
+    "Ini": [
+      {
+        "On": "False",
+        "Off": "True",
+        "S": "/Script/FortniteGame.FortGameUserSettings",
+        "K": "bMotionBlur"
+      }
+    ]
+  },
+  {
+    "Id": "fn-grass",
+    "Cat": "Fortnite",
+    "Name": "Grass off",
+    "Level": "Safe",
+    "Rec": true,
+    "Section": "Graphics",
+    "Desc": "No grass on the ground: players lying low are easier to see, and it saves a little FPS.",
+    "Missing": "Fortnite's settings file wasn't found. Start Fortnite once, then check again.",
+    "Ini": [
+      {
+        "On": "False",
+        "Off": "True",
+        "S": "/Script/FortniteGame.FortGameUserSettings",
+        "K": "bShowGrass"
+      }
+    ]
+  },
+  {
+    "Id": "fn-showfps",
+    "Cat": "Fortnite",
+    "Name": "FPS counter on",
+    "Level": "Safe",
+    "Rec": false,
+    "Section": "Extra",
+    "Desc": "Shows your frame rate in a corner of the screen, so you can see what these settings do.",
+    "Missing": "Fortnite's settings file wasn't found. Start Fortnite once, then check again.",
+    "Ini": [
+      {
+        "On": "True",
+        "Off": "False",
+        "S": "/Script/FortniteGame.FortGameUserSettings",
+        "K": "bShowFPS"
+      }
+    ]
+  },
+  {
+    "Id": "fn-videos",
+    "Cat": "Fortnite",
+    "Name": "Lobby videos off",
+    "Level": "Safe",
+    "Rec": false,
+    "Section": "Extra",
+    "Desc": "No videos playing in the lobby and menus: a little less CPU, graphics and download use between matches.",
+    "Missing": "Fortnite's settings file wasn't found. Start Fortnite once, then check again.",
+    "Ini": [
+      {
+        "On": "False",
+        "Off": "True",
+        "S": "/Script/FortniteGame.FortGameUserSettings",
+        "K": "bAllowVideoPlayback"
+      }
+    ]
+  },
+  {
+    "Id": "fn-headphones",
+    "Cat": "Fortnite",
+    "Name": "3D headphones",
+    "Level": "Safe",
+    "Rec": false,
+    "Section": "Extra",
+    "Desc": "Positional audio made for headphones: footsteps and shots come from their real direction, above and below too. Only with headphones.",
+    "Missing": "Fortnite's settings file wasn't found. Start Fortnite once, then check again.",
+    "Ini": [
+      {
+        "On": "True",
+        "Off": "False",
+        "S": "/Script/FortniteGame.FortGameUserSettings",
+        "K": "bUseHeadphoneMode"
+      }
+    ]
+  },
+  {
+    "Id": "fn-lock",
+    "Cat": "Fortnite",
+    "Name": "Lock the settings file",
+    "Level": "Advanced",
+    "Rec": false,
+    "Section": "Extra",
+    "Desc": "Makes GameUserSettings.ini read-only, so Fortnite and its updates can't change these settings back. While it's locked, anything you change in Fortnite's own menu is lost when the game restarts.",
+    "Info": "Read-only attribute on GameUserSettings.ini   (off clears it). RGF21 unlocks it for its own changes and locks it again.",
+    "Missing": "Fortnite's settings file wasn't found. Start Fortnite once, then check again.",
+    "Available": {
+      "$ps": "Test-Path -LiteralPath $fortniteIni"
+    },
+    "Detect": {
+      "$ps": "(Get-Item -LiteralPath $fortniteIni).IsReadOnly"
+    },
+    "Apply": {
+      "$ps": "(Get-Item -LiteralPath $fortniteIni).IsReadOnly = $true"
+    },
+    "Revert": {
+      "$ps": "(Get-Item -LiteralPath $fortniteIni).IsReadOnly = $false"
+    }
+  },
+  {
+    "Id": "menu-delay",
+    "Cat": "Responsiveness",
+    "Name": "Instant menus",
+    "Level": "Safe",
+    "Rec": true,
+    "After": "signout",
+    "Desc": "Menus and submenus open right away instead of after 0.4 seconds.",
+    "Reg": [
+      {
+        "P": "HKCU:\\Control Panel\\Desktop",
+        "N": "MenuShowDelay",
+        "On": "0",
+        "Off": "400",
+        "T": "String"
+      }
+    ]
+  },
+  {
+    "Id": "animations",
+    "Cat": "Responsiveness",
+    "Name": "Window and taskbar animations off",
+    "Level": "Safe",
+    "Rec": true,
+    "After": "signout",
+    "Desc": "Windows open, minimise and maximise instantly.",
+    "Reg": [
+      {
+        "P": "HKCU:\\Control Panel\\Desktop\\WindowMetrics",
+        "N": "MinAnimate",
+        "On": "0",
+        "Off": "1",
+        "T": "String"
+      },
+      {
+        "P": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "N": "TaskbarAnimations",
+        "On": 0,
+        "Off": 1,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "transparency",
+    "Cat": "Responsiveness",
+    "Name": "Transparency effects off",
+    "Level": "Safe",
+    "Rec": false,
+    "Desc": "Solid taskbar, Start and window backgrounds. A small GPU saving; mostly a look you choose.",
+    "Reg": [
+      {
+        "P": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+        "N": "EnableTransparency",
+        "On": 0,
+        "Off": 1,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "startup-delay",
+    "Cat": "Responsiveness",
+    "Name": "No startup app delay",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Your startup apps launch right after sign-in instead of being held back for several seconds.",
+    "Reg": [
+      {
+        "P": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Serialize",
+        "N": "StartupDelayInMSec",
+        "On": 0,
+        "Off": null,
+        "T": "DWord"
+      },
+      {
+        "P": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Serialize",
+        "N": "WaitForIdleState",
+        "On": 0,
+        "Off": null,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "background-apps",
+    "Cat": "Responsiveness",
+    "Name": "Store apps can't run in the background",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Microsoft Store apps stop running when closed. Doesn't affect Discord, Epic, Steam or other normal programs.",
+    "Reg": [
+      {
+        "P": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\AppPrivacy",
+        "N": "LetAppsRunInBackground",
+        "On": 2,
+        "Off": null,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "edge-background",
+    "Cat": "Responsiveness",
+    "Name": "Edge doesn't run in the background",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Edge stops preloading itself at sign-in (startup boost) and stops running after you close it. Frees RAM and CPU.",
+    "Reg": [
+      {
+        "P": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+        "N": "StartupBoostEnabled",
+        "On": 0,
+        "Off": null,
+        "T": "DWord"
+      },
+      {
+        "P": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge",
+        "N": "BackgroundModeEnabled",
+        "On": 0,
+        "Off": null,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "wu-drivers",
+    "Cat": "System",
+    "Name": "Windows Update leaves your drivers alone",
+    "Level": "Moderate",
+    "Rec": true,
+    "Desc": "Windows Update stops installing drivers, so it can't swap your NVIDIA or network driver for an older one. Update drivers yourself (NVIDIA App, motherboard site).",
+    "Reg": [
+      {
+        "P": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate",
+        "N": "ExcludeWUDriversInQualityUpdate",
+        "On": 1,
+        "Off": null,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "wu-restart",
+    "Cat": "System",
+    "Name": "No surprise update restarts",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Windows Update won't restart the PC by itself while you're signed in. It waits for you to restart.",
+    "Reg": [
+      {
+        "P": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU",
+        "N": "NoAutoRebootWithLoggedOnUsers",
+        "On": 1,
+        "Off": null,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "wu-off",
+    "Cat": "System",
+    "Name": "Windows Update off completely",
+    "Level": "Advanced",
+    "Rec": false,
+    "After": "restart",
+    "Desc": "Completely stops Windows Update - no update checks, downloads, installs, feature updates or forced restarts. Turn it back on here when you want to update: switch it on, let Windows update, then switch it off again. While it is off you get no security fixes, so do that every so often.",
+    "Info": "Disables the wuauserv (and, where allowed, UsoSvc / WaaSMedicSvc) service, sets the Windows Update policy to NoAutoUpdate=1 and UseWUServer=1 with a blank WUServer, and disables the Windows Update and Update Orchestrator scheduled tasks. Reversible from the same switch.",
+    "Detect": {
+      "$ps": "Test-WuDisabled"
+    },
+    "Apply": {
+      "$ps": "Set-WuDisabled $true"
+    },
+    "Revert": {
+      "$ps": "Set-WuDisabled $false"
+    }
+  },
+  {
+    "Id": "uac-off",
+    "Cat": "System",
+    "Name": "UAC prompts off",
+    "Level": "Advanced",
+    "Rec": false,
+    "Desc": "Stops the \"Do you want to allow this app to make changes?\" pop-up. Apps that need admin just get it, with no prompt - handy for tools and scripts that must run as administrator. UAC itself stays on, so Store apps keep working; only the prompt goes away. This does lower security (anything can elevate silently), so leave it off if you share the PC.",
+    "Info": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System\\ConsentPromptBehaviorAdmin = 0 (Elevate without prompting)   (default: 5)",
+    "Reg": [
+      {
+        "P": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System",
+        "N": "ConsentPromptBehaviorAdmin",
+        "On": 0,
+        "Off": 5,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "cpu-temp-sensor",
+    "Cat": "System",
+    "Name": "CPU temperature sensor",
+    "Level": "Advanced",
+    "Rec": false,
+    "After": "restart",
+    "Desc": "Lets the Live monitor (and tools like HWiNFO or Core Temp) read your CPU temperature. Windows blocks the tiny kernel driver those tools use through its \"vulnerable driver blocklist\"; this turns that blocklist off. GPU temperature already works without it. Trade-off: the blocklist also stops known-bad drivers from loading, so turning it off lowers security a little. Needs a restart to take effect. Leave it off if you do not need CPU temperatures.",
+    "Info": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\CI\\Config\\VulnerableDriverBlocklistEnable = 0 (default: 1), then restart",
+    "Reg": [
+      {
+        "P": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\CI\\Config",
+        "N": "VulnerableDriverBlocklistEnable",
+        "On": 0,
+        "Off": 1,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "memory-compression",
+    "Cat": "System",
+    "Name": "Memory compression off",
+    "Level": "Moderate",
+    "Rec": false,
+    "After": "restart",
+    "Desc": "Windows stops spending CPU time compressing RAM. Only offered with 16 GB or more, where compression is rarely needed.",
+    "Info": "Disable-MMAgent -MemoryCompression   (off runs Enable-MMAgent -MemoryCompression)",
+    "Available": {
+      "$ps": "(Get-HardwareFacts).RamGB -ge 16"
+    },
+    "Detect": {
+      "$ps": "$m = Get-MMAgent -ErrorAction Stop; if ($null -eq $m) { throw 'Memory settings unavailable.' }; -not $m.MemoryCompression"
+    },
+    "Apply": {
+      "$ps": "Disable-MMAgent -MemoryCompression"
+    },
+    "Revert": {
+      "$ps": "Enable-MMAgent -MemoryCompression"
+    }
+  },
+  {
+    "Id": "last-access",
+    "Cat": "System",
+    "Name": "No last-access timestamps",
+    "Level": "Safe",
+    "Rec": true,
+    "After": "restart",
+    "Desc": "NTFS stops writing a \"last opened\" time every time a file is read. Fewer disk writes when games load thousands of files.",
+    "Info": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\FileSystem\\NtfsDisableLastAccessUpdate = 1   (default: 0x80000002, managed by Windows)",
+    "Detect": {
+      "$ps": "$v = Get-RegValue $fsKey 'NtfsDisableLastAccessUpdate'; $null -ne $v -and ([int64]$v -band 1) -eq 1"
+    },
+    "Apply": {
+      "$ps": "Set-RegValue $fsKey 'NtfsDisableLastAccessUpdate' 1 'DWord'"
+    },
+    "Revert": {
+      "$ps": "Set-RegValue $fsKey 'NtfsDisableLastAccessUpdate' ([int](-2147483646)) 'DWord'"
+    }
+  },
+  {
+    "Id": "8dot3",
+    "Cat": "System",
+    "Name": "No short 8.3 file names",
+    "Level": "Moderate",
+    "Rec": false,
+    "After": "restart",
+    "Desc": "NTFS stops creating old DOS-style names (PROGRA~1) for every new file. Slightly faster when games install or patch many files. Very old installers may need them.",
+    "Reg": [
+      {
+        "P": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem",
+        "N": "NtfsDisable8dot3NameCreation",
+        "On": 1,
+        "Off": 2,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "defender-cpu",
+    "Cat": "System",
+    "Name": "Defender scans use at most 20% CPU",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Scheduled Windows Defender scans run gentler, so one can't eat your CPU mid-game. Real-time protection is unchanged.",
+    "Info": "Set-MpPreference -ScanAvgCPULoadFactor 20   (default: 50)",
+    "Available": {
+      "$ps": "try { (Get-MpComputerStatus).AMRunningMode -eq 'Normal' } catch { $false }"
+    },
+    "Detect": {
+      "$ps": "(Get-MpPreference).ScanAvgCPULoadFactor -le 20"
+    },
+    "Apply": {
+      "$ps": "Set-MpPreference -ScanAvgCPULoadFactor 20"
+    },
+    "Revert": {
+      "$ps": "Set-MpPreference -ScanAvgCPULoadFactor 50"
+    }
+  },
+  {
+    "Id": "mem-integrity",
+    "Cat": "System",
+    "Name": "Memory integrity off",
+    "Level": "Advanced",
+    "Rec": false,
+    "After": "restart",
+    "Desc": "Turns off Core Isolation memory integrity (VBS/HVCI). It runs parts of Windows inside a hypervisor to block some driver attacks, and that costs a few percent CPU and FPS in games. Turning it off gives that back. Trade-off: slightly weaker protection against malicious drivers. Needs a restart. Leave it on if you are not chasing every frame.",
+    "Info": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard\\Scenarios\\HypervisorEnforcedCodeIntegrity\\Enabled = 0 (default: 1), then restart",
+    "Reg": [
+      {
+        "P": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard\\Scenarios\\HypervisorEnforcedCodeIntegrity",
+        "N": "Enabled",
+        "On": 0,
+        "Off": 1,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "cali-plan",
+    "Cat": "Power",
+    "Name": "Use the RGF21 Ultimate Performance plan",
+    "Level": "Safe",
+    "Rec": {
+      "$ps": "-not (Test-DualCcdX3D)"
+    },
+    "Desc": "A power plan built on Windows' Ultimate Performance: CPU at full speed on all cores, no power saving on PCIe, USB, Wi-Fi or disks. Your screen and sleep timers stay as they are. Not recommended on dual-chiplet Ryzen X3D CPUs (7900X3D, 7950X3D, 9900X3D, 9950X3D): AMD says keep Balanced there so games stay on the V-Cache cores.",
+    "Info": [
+      "Creates the plan \"RGF21 Ultimate Performance\" from Ultimate Performance: min/max processor 100%, no core parking,",
+      "boost Aggressive, energy preference 0, no throttle states, PCIe, USB and Wi-Fi power saving off, disks never turn off.",
+      "Off switches back to High performance and deletes the plan. A plan named \"cali\" from older versions is renamed.",
+      "Dual-chiplet Ryzen X3D: AMD's 3D V-Cache driver parks the second chiplet while a game runs. That needs core parking,",
+      "which this plan turns off, so games can spread to the slower-cache chiplet. Not recommended there; use Balanced instead."
+    ],
+    "Detect": {
+      "$ps": "$id = Find-CaliPlan; [bool]$id -and (Get-ActiveScheme) -eq $id"
+    },
+    "Apply": {
+      "$ps": "Set-CaliPlan"
+    },
+    "Revert": {
+      "$ps": "Remove-CaliPlan"
+    }
+  },
+  {
+    "Id": "cpu-power-throttle",
+    "Cat": "Power",
+    "Name": "No CPU power throttling",
+    "Level": "Moderate",
+    "Rec": true,
+    "Desc": "Windows stops quietly slowing the CPU for apps it thinks are idle. Keeps clocks up for steadier frame rates, and matters most on laptops. Uses a little more power at idle.",
+    "Info": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling\\PowerThrottlingOff = 1   (default: off / value removed)",
+    "Reg": [
+      {
+        "P": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling",
+        "N": "PowerThrottlingOff",
+        "On": 1,
+        "Off": null,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "usb-suspend",
+    "Cat": "Power",
+    "Name": "USB selective suspend off",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Windows never puts USB devices like your keyboard, mouse receiver and headset to sleep.",
+    "Power": {
+      "On": 0,
+      "Off": 1,
+      "Set": "48e6b7a6-50f5-4782-a5d4-53bb8f07e226",
+      "Sub": "2a737441-1930-4402-8d77-b2bebba308a3",
+      "Label": "USB selective suspend"
+    }
+  },
+  {
+    "Id": "usb3-lpm",
+    "Cat": "Power",
+    "Name": "USB 3 link power saving off",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "USB 3 ports stay at full power. Avoids tiny wake-up delays.",
+    "Power": {
+      "On": 0,
+      "Off": 2,
+      "Set": "d4e98f31-5ffe-4ce1-be31-1b38b384c009",
+      "Sub": "2a737441-1930-4402-8d77-b2bebba308a3",
+      "Label": "USB 3 link power management"
+    }
+  },
+  {
+    "Id": "pcie-aspm",
+    "Cat": "Power",
+    "Name": "PCIe link power saving off",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Your GPU, NVMe drive and network card never drop into a power-saving link state.",
+    "Power": {
+      "On": 0,
+      "Off": 1,
+      "Set": "ee12f906-d277-404b-b6da-e5fa1a576df5",
+      "Sub": "501a4d13-42af-4429-9fd1-a8218c268e20",
+      "Label": "PCI Express link state power management"
+    }
+  },
+  {
+    "Id": "fast-startup",
+    "Cat": "Power",
+    "Name": "Fast Startup off",
+    "Level": "Moderate",
+    "Rec": true,
+    "Desc": "Shut down becomes a real shutdown, so drivers and tweaks always start fresh. Boot takes a few seconds longer.",
+    "Available": {
+      "$ps": "Test-HibernationSwitchable"
+    },
+    "Reg": [
+      {
+        "P": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power",
+        "N": "HiberbootEnabled",
+        "On": 0,
+        "Off": 1,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "hibernation",
+    "Cat": "Power",
+    "Name": "Hibernation off",
+    "Level": "Moderate",
+    "Rec": true,
+    "Desc": "Deletes hiberfil.sys and frees disk space (about 40% of your RAM). Sleep still works. Also turns off Fast Startup.",
+    "Info": "powercfg /hibernate off   (off runs powercfg /hibernate on)",
+    "Available": {
+      "$ps": "Test-HibernationSwitchable"
+    },
+    "Detect": {
+      "$ps": "-not (Get-PowerCaps).HiberFile"
+    },
+    "Apply": {
+      "$ps": "$ErrorActionPreference = 'Continue'; powercfg /hibernate off | Out-Null; if ($LASTEXITCODE -ne 0) { throw 'powercfg could not turn hibernation off.' }"
+    },
+    "Revert": {
+      "$ps": "$ErrorActionPreference = 'Continue'; powercfg /hibernate on | Out-Null; if ($LASTEXITCODE -ne 0) { throw 'powercfg could not turn hibernation on.' }"
+    }
+  },
+  {
+    "Id": "mtu",
+    "Cat": "Network",
+    "Name": "Match packet size (MTU) to your line",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Measures the biggest packet your connection carries (1492 on most DSL and fibre) and sets Windows to match, so packets aren't split.",
+    "Info": "Measures the path MTU to 1.1.1.1, then Set-NetIPInterface -NlMtuBytes <result> (IPv4). Off sets 1500.",
+    "Available": {
+      "$ps": "[bool](Get-PackNic)"
+    },
+    "Detect": {
+      "$ps": "$nic = Get-PackNic; (Get-NetIPInterface -InterfaceAlias $nic.Name -AddressFamily IPv4).NlMtu -lt 1500"
+    },
+    "Apply": {
+      "$ps": "$nic = Get-PackNic\n       for ($i = 0; $i -lt 30; $i++) { if (Test-Connection 1.1.1.1 -Count 1 -Quiet) { break }; Start-Sleep -Seconds 1 }\n       $mtu = Get-PathMtu\n       if (-not $mtu) { throw 'Could not reach the internet to measure.' }\n       if ($mtu -ge 1500) { Write-Log '     Your line already carries full-size packets; nothing to change.'; return }\n       Set-NetIPInterface -InterfaceAlias $nic.Name -AddressFamily IPv4 -NlMtuBytes $mtu\n       Write-Log \"     MTU set to $mtu.\""
+    },
+    "Revert": {
+      "$ps": "$nic = Get-PackNic; Set-NetIPInterface -InterfaceAlias $nic.Name -AddressFamily IPv4 -NlMtuBytes 1500"
+    }
+  },
+  {
+    "Id": "interrupt-moderation",
+    "Cat": "Network",
+    "Name": "Interrupt moderation off",
+    "Level": "Safe",
+    "Rec": false,
+    "Desc": "The network card hands each packet over right away instead of batching them. The connection drops for a few seconds when changed.",
+    "Info": "Network adapter property \"Interrupt Moderation\" = Disabled   (default: Enabled)",
+    "Available": {
+      "$ps": "@(Get-NicProps 'Interrupt Moderation').Count -gt 0"
+    },
+    "Detect": {
+      "$ps": "@(Get-NicProps 'Interrupt Moderation')[0].DisplayValue -eq 'Disabled'"
+    },
+    "Apply": {
+      "$ps": "Set-NicProps 'Interrupt Moderation' 'Disabled'"
+    },
+    "Revert": {
+      "$ps": "Set-NicProps 'Interrupt Moderation' 'Enabled'"
+    }
+  },
+  {
+    "Id": "nic-eee",
+    "Cat": "Network",
+    "Name": "Network card: all power saving off",
+    "Level": "Safe",
+    "Rec": true,
+    "After": "restart",
+    "Desc": "Turns off every power-saving feature the network card has - Energy-Efficient Ethernet, Green Ethernet, Gigabit Lite, selective suspend, ULP and the rest - so it always runs at full speed with no wake-up lag.",
+    "Info": "Sets every power-saving adapter property (by registry keyword: *EEE, GreenEthernet, GigaLite, SelectiveSuspend, PowerSaving, ULP, ReduceSpeed, AutoDisableGigabit, PME, EnergyDetect) plus the named EEE/Green/Gigabit Lite options to Disabled / 0.",
+    "Available": {
+      "$ps": "(@(Get-NicProps $eeeProps).Count + @(Get-NicKwProps $nicPowerKw).Count) -gt 0"
+    },
+    "Detect": {
+      "$ps": "$bad = @(Get-NicProps $eeeProps | Where-Object { 'Disabled', 'Off' -notcontains $_.DisplayValue }).Count\n       $bad += @(Get-NicKwProps $nicPowerKw | Where-Object { \"$($_.RegistryValue)\" -ne '0' }).Count\n       $bad -eq 0"
+    },
+    "Apply": {
+      "$ps": "Set-NicProps $eeeProps 'Disabled', 'Off'; Set-NicKw $nicPowerKw '0'"
+    },
+    "Revert": {
+      "$ps": "Set-NicProps $eeeProps 'Enabled', 'On'; Reset-NicKw $nicPowerKw"
+    }
+  },
+  {
+    "Id": "nic-debloat",
+    "Cat": "Network",
+    "Name": "Network card: strip to gaming essentials",
+    "Level": "Moderate",
+    "Rec": true,
+    "After": "restart",
+    "Desc": "Turns off adapter features a game never uses but that can add latency or wake the PC: flow-control pause frames and Wake-on-LAN (magic packet and pattern match). Receive Side Scaling and the checksum offloads that help games are left on.",
+    "Info": "Network adapter properties Flow Control, Wake on Magic Packet, Wake on Pattern Match and Wake on Link set to Disabled / 0 (by registry keyword).",
+    "Available": {
+      "$ps": "@(Get-NicKwProps $nicBloatKw).Count -gt 0"
+    },
+    "Detect": {
+      "$ps": "Test-NicKw $nicBloatKw '0'"
+    },
+    "Apply": {
+      "$ps": "Set-NicKw $nicBloatKw '0'"
+    },
+    "Revert": {
+      "$ps": "Reset-NicKw $nicBloatKw"
+    }
+  },
+  {
+    "Id": "wifi-lag-spikes",
+    "Cat": "Network",
+    "Name": "Wi-Fi: stop lag spikes from roaming scans",
+    "Level": "Moderate",
+    "Rec": false,
+    "After": "restart",
+    "Desc": "Sets your Wi-Fi card's roaming aggressiveness to its lowest level and its preferred band to 5 GHz (6 GHz when you are on 6 GHz now), so it stops scanning for other access points mid-game, the usual cause of a ping spike every minute or so. If you move around a big house or office with several access points, it switches to a closer one later than before.",
+    "Info": [
+      "Network adapter properties of the Wi-Fi card that carries your internet, by registry keyword (only the ones your driver has):",
+      "Roaming aggressiveness = Lowest: Intel RoamAggressiveness 0, Realtek RegROAMSensitiveLevel (highest level below 127), MediaTek RoamIndicateTh 1.",
+      "Preferred band = 5 GHz (6 GHz if you are connected on 6 GHz and the card offers it): Intel RoamingPreferredBandType, Realtek PreferBand, MediaTek PreferredBand = 2 (3 for 6 GHz).",
+      "Your current values are saved first (%LOCALAPPDATA%\\cali tweaks\\wifi-lagfix-previous.json); undoing puts exactly those back. Takes effect after a restart or when Wi-Fi reconnects."
+    ],
+    "Available": {
+      "$ps": "((Test-WifiActive) -and @(Get-WifiLagProps).Count -gt 0) -or (Test-Path -LiteralPath (Get-WifiLagBackupFile))"
+    },
+    "Missing": "Only for PCs on Wi-Fi whose card has a roaming aggressiveness or preferred band setting.",
+    "Detect": {
+      "$ps": "Test-WifiLagFix"
+    },
+    "Apply": {
+      "$ps": "Enable-WifiLagFix"
+    },
+    "Revert": {
+      "$ps": "Disable-WifiLagFix"
+    }
+  },
+  {
+    "Id": "nic-sleep",
+    "Cat": "Network",
+    "Name": "Network card never sleeps",
+    "Level": "Safe",
+    "Rec": true,
+    "After": "restart",
+    "Desc": "Unticks \"Allow the computer to turn off this device\" for your network card.",
+    "Reg": {
+      "$ps": "$nic = Get-PackNic; if ($nic) { $k = Get-NicClassKey $nic; if ($k) { RegEntry $k 'PnPCapabilities' 24 $null } }"
+    }
+  },
+  {
+    "Id": "nic-msi",
+    "Cat": "Network",
+    "Name": "Network card on MSI interrupts",
+    "Level": "Moderate",
+    "Rec": true,
+    "After": "restart",
+    "Desc": "Faster interrupt handling for the network card. If the internet doesn't come back after a restart, turn this off again.",
+    "Reg": {
+      "$ps": "$nic = Get-PackNic; if ($nic) { $k = Get-MsiKey $nic.InterfaceDescription; if ($k) { RegEntry $k 'MSISupported' 1 0 } }"
+    }
+  },
+  {
+    "Id": "nagle",
+    "Cat": "Network",
+    "Name": "Nagle and delayed ACK off",
+    "Level": "Safe",
+    "Rec": false,
+    "Desc": "Small TCP packets go out immediately. Only matters for games that use TCP; Fortnite uses UDP.",
+    "Reg": {
+      "$ps": "$nic = Get-PackNic\n           if ($nic) { $k = \"HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces\\$($nic.InterfaceGuid)\"\n                       RegEntry $k 'TcpAckFrequency' 1 $null; RegEntry $k 'TCPNoDelay' 1 $null }"
+    }
+  },
+  {
+    "Id": "net-throttling",
+    "Cat": "Network",
+    "Name": "No network throttling (retired)",
+    "Level": "Safe",
+    "Rec": false,
+    "After": "restart",
+    "Desc": "RGF21 no longer offers this: it did nothing measurable on Windows 10/11. It is still on for this PC - turn it off and apply to put the Windows default back. Microsoft documents this as a limit of 10 packets per millisecond on non-media traffic while audio or video plays - far above what a game sends - so it never changed ping or FPS.",
+    "Reg": [
+      {
+        "P": "HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile",
+        "N": "NetworkThrottlingIndex",
+        "On": "-1",
+        "Off": 10,
+        "T": "DWord"
+      }
+    ],
+    "Section": "Retired",
+    "Cpu": "Retired",
+    "Missing": "Microsoft documents this as a limit of 10 packets per millisecond on non-media traffic while audio or video plays - far above what a game sends - so it never changed ping or FPS."
+  },
+  {
+    "Id": "ndu",
+    "Cat": "Network",
+    "Name": "Network data usage monitor off",
+    "Level": "Moderate",
+    "Rec": true,
+    "After": "restart",
+    "Desc": "Removes a driver that counts every packet. Settings > Data usage stops showing numbers.",
+    "Reg": [
+      {
+        "P": "HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Ndu",
+        "N": "Start",
+        "On": 4,
+        "Off": 2,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "qos",
+    "Cat": "Network",
+    "Name": "Game traffic priority (QoS)",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Tags your games' network traffic as high priority (DSCP 46). Helps if your router honours it. Covers your installed Epic and Steam games plus popular competitive games.",
+    "Info": "QoS policies \"Gaming QoS - <game>.exe\" with DSCP 46, plus HKLM\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\QoS\\Do not use NLA = 1",
+    "Detect": {
+      "$ps": "@(Get-NetQosPolicy -ErrorAction SilentlyContinue | Where-Object Name -like \"$qosPrefix*\").Count -gt 0"
+    },
+    "Apply": {
+      "$ps": "$exes = @(Get-GameExes)\n       if (-not $exes -and (Get-Command Get-GameFolders -ErrorAction SilentlyContinue)) {\n           foreach ($d in @(Get-GameFolders)) {\n               $exes += Get-ChildItem $d -Filter *.exe -Recurse -Depth 3 -ErrorAction SilentlyContinue |\n                   Where-Object { $_.FullName -notmatch '\\\\(_CommonRedist|redist|directx|dotnet|vcredist|Engine\\\\Extras|Prereq|Uninst)' } |\n                   Select-Object -ExpandProperty Name\n           }\n       }\n       $popular = @('FortniteClient-Win64-Shipping.exe', 'VALORANT-Win64-Shipping.exe', 'cs2.exe', 'r5apex.exe', 'r5apex_dx12.exe',\n                    'RainbowSix.exe', 'RainbowSix_Vulkan.exe', 'RocketLeague.exe', 'Overwatch.exe', 'cod.exe',\n                    'League of Legends.exe', 'TslGame.exe', 'dota2.exe', 'RobloxPlayerBeta.exe')\n       $found = @($exes).Count\n       $exes = @(@($exes) + $popular | Where-Object { $_ } | Sort-Object -Unique)\n       Set-RegValue 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\QoS' 'Do not use NLA' '1' 'String'\n       foreach ($exe in $exes) {\n           Remove-NetQosPolicy -Name ($qosPrefix + $exe) -Confirm:$false -ErrorAction SilentlyContinue\n           New-NetQosPolicy -Name ($qosPrefix + $exe) -AppPathNameMatchCondition $exe -IPProtocolMatchCondition Both `\n               -DSCPAction 46 -NetworkProfile All | Out-Null\n       }\n       if ($found -eq 0) { Write-Log \"     No Epic or Steam games found; prioritised the popular competitive games ($($exes.Count)).\" }\n       else { Write-Log \"     Prioritised $($exes.Count) game files.\" }"
+    },
+    "Revert": {
+      "$ps": "Get-NetQosPolicy -ErrorAction SilentlyContinue | Where-Object Name -like \"$qosPrefix*\" |\n           ForEach-Object { Remove-NetQosPolicy -Name $_.Name -Confirm:$false }\n       Set-RegValue 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\QoS' 'Do not use NLA' $null 'String'"
+    }
+  },
+  {
+    "Id": "do-p2p",
+    "Cat": "Network",
+    "Name": "No uploading updates to other PCs",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Delivery Optimization stops using your upload bandwidth to share Windows updates.",
+    "Reg": [
+      {
+        "P": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization",
+        "N": "DODownloadMode",
+        "On": 0,
+        "Off": null,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "do-cap",
+    "Cat": "Network",
+    "Name": "Cap background update downloads",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Windows Update downloading in the background can use at most 25% of your bandwidth, so it can't spike your ping.",
+    "Reg": [
+      {
+        "P": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization",
+        "N": "DOPercentageMaxBackgroundBandwidth",
+        "On": 25,
+        "Off": null,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "llmnr",
+    "Cat": "Network",
+    "Name": "LLMNR off",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Stops a chatty old name-lookup protocol on your local network that attackers on public Wi-Fi abuse. Normal DNS is unaffected.",
+    "Reg": [
+      {
+        "P": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows NT\\DNSClient",
+        "N": "EnableMulticast",
+        "On": 0,
+        "Off": null,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "mouse-accel",
+    "Cat": "Input",
+    "Name": "Mouse acceleration off",
+    "Level": "Safe",
+    "Rec": true,
+    "After": "signout",
+    "Desc": "Turns off \"Enhance pointer precision\", so the cursor moves exactly as far as your hand does.",
+    "Reg": [
+      {
+        "P": "HKCU:\\Control Panel\\Mouse",
+        "N": "MouseSpeed",
+        "On": "0",
+        "Off": "1",
+        "T": "String"
+      },
+      {
+        "P": "HKCU:\\Control Panel\\Mouse",
+        "N": "MouseThreshold1",
+        "On": "0",
+        "Off": "6",
+        "T": "String"
+      },
+      {
+        "P": "HKCU:\\Control Panel\\Mouse",
+        "N": "MouseThreshold2",
+        "On": "0",
+        "Off": "10",
+        "T": "String"
+      }
+    ]
+  },
+  {
+    "Id": "access-keys",
+    "Cat": "Input",
+    "Name": "Mouse Keys shortcut off",
+    "Level": "Safe",
+    "Rec": true,
+    "After": "signout",
+    "Desc": "Left Alt + Left Shift + Num Lock no longer turns on Mouse Keys mid-game. Sticky, Filter and Toggle Keys are covered by the free switch on Game essentials.",
+    "Info": "HKCU\\Control Panel\\Accessibility\\MouseKeys\\Flags: clears the shortcut bit (4). (Before 4.4.1 this switch also covered Sticky, Filter and Toggle Keys; the free \"Sticky, Filter and Toggle Keys shortcuts off\" switch now handles those.)",
+    "Detect": {
+      "$ps": "$f = Get-RegValue 'HKCU:\\Control Panel\\Accessibility\\MouseKeys' 'Flags'; -not ($null -ne $f -and ([int]$f -band 4))"
+    },
+    "Apply": {
+      "$ps": "$p = 'HKCU:\\Control Panel\\Accessibility\\MouseKeys'; $f = Get-RegValue $p 'Flags'\nif ($null -ne $f) { Set-RegValue $p 'Flags' ([string]([int]$f -band -bnot 4)) 'String' }"
+    },
+    "Revert": {
+      "$ps": "$p = 'HKCU:\\Control Panel\\Accessibility\\MouseKeys'; $f = Get-RegValue $p 'Flags'\nif ($null -ne $f) { Set-RegValue $p 'Flags' ([string]([int]$f -bor 4)) 'String' }"
+    }
+  },
+  {
+    "Id": "usb-device-power",
+    "Cat": "Input",
+    "Name": "Keyboard and mouse never sleep",
+    "Level": "Safe",
+    "Rec": true,
+    "After": "restart",
+    "Desc": "Unticks \"Allow the computer to turn off this device\" for your keyboard and mouse receiver.",
+    "Reg": {
+      "$ps": "Get-InputDeviceKeys | ForEach-Object { RegEntry $_ 'EnhancedPowerManagementEnabled' 0 1 }"
+    }
+  },
+  {
+    "Id": "usb-irq-affinity",
+    "Cat": "Input",
+    "Name": "Mouse and keyboard USB on their own core",
+    "Level": "Advanced",
+    "Rec": false,
+    "After": "restart",
+    "Desc": "Moves the interrupts of the USB controller your mouse and keyboard use off CPU 0, onto a different core than the graphics card. Can make mouse input more even when CPU 0 is busy. Everything else on that USB controller moves too. Turn it off if anything on USB stutters or drops out.",
+    "Info": [
+      "HKLM\\SYSTEM\\CurrentControlSet\\Enum\\<USB controller>\\Device Parameters\\Interrupt Management\\Affinity Policy",
+      "DevicePolicy = 4 (IrqPolicySpecifiedProcessors)   AssignmentSetOverride = one CPU (8-byte mask)   (Windows default: values absent)",
+      "Core choice: never CPU 0 or its twin thread; the second real core after it (the graphics card gets the first); P-cores only on Intel hybrid CPUs.",
+      "Your old values are saved in %LOCALAPPDATA%\\cali tweaks\\irq-usb-previous.json and turning it off puts them back exactly."
+    ],
+    "Available": {
+      "$ps": "(Test-Path -LiteralPath (Get-IrqBackupFile 'usb')) -or ((Get-IrqPlan).Usb -ge 1 -and @(Get-IrqUsbControllers).Count -gt 0)"
+    },
+    "Missing": "Not offered on this PC: it needs a CPU with 4 or more fast cores (64 or fewer threads), a USB mouse or keyboard, and no virtual machine.",
+    "Live": {
+      "$ps": "Get-IrqLive 'usb'"
+    },
+    "Detect": {
+      "$ps": "Test-IrqAffinity 'usb'"
+    },
+    "Apply": {
+      "$ps": "Set-IrqAffinity 'usb' (Get-IrqUsbControllers) (Get-IrqPlan).Usb"
+    },
+    "Revert": {
+      "$ps": "Restore-IrqAffinity 'usb'"
+    }
+  },
+  {
+    "Id": "xhci-idle-off",
+    "Cat": "Input",
+    "Name": "USB controllers and hubs never sleep",
+    "Level": "Safe",
+    "Rec": false,
+    "After": "restart",
+    "Desc": "Unticks \"Allow the computer to turn off this device to save power\" on your USB 3 (xHCI) controllers and USB hubs, so a port never has to wake up before your mouse, keyboard or headset can talk. Uses a little more power on laptops. Details also show whether each USB controller uses MSI interrupts (it normally does).",
+    "Info": [
+      "HKLM\\SYSTEM\\CurrentControlSet\\Enum\\<USB controller or hub>\\Device Parameters\\WDF\\IdleInWorkingState = 0   (Windows default: value absent = allowed to power down)",
+      "Only devices on Windows' own USB 3 drivers (USBXHCI, USBHUB3). Turning it off puts back the exact old values.",
+      "The power plan's USB selective suspend and USB 3 link power switches are on the Power page; keyboard, mouse and headset sleep are separate switches."
+    ],
+    "Available": {
+      "$ps": "@(Get-XhciIdleKeys).Count -gt 0"
+    },
+    "Missing": "No USB controller on Windows' own USB 3 driver was found on this PC.",
+    "Live": {
+      "$ps": "Get-XhciLive"
+    },
+    "Reg": {
+      "$ps": "Get-XhciIdleKeys | ForEach-Object { RegEntry $_ 'IdleInWorkingState' 0 $null }"
+    }
+  },
+  {
+    "Id": "key-repeat",
+    "Cat": "Input",
+    "Name": "Fastest key repeat",
+    "Level": "Safe",
+    "Rec": false,
+    "After": "signout",
+    "Desc": "A held key starts repeating sooner. Nice for typing and menus; games read key presses directly, so it doesn't change aiming or movement.",
+    "Reg": [
+      {
+        "P": "HKCU:\\Control Panel\\Keyboard",
+        "N": "KeyboardDelay",
+        "On": "0",
+        "Off": "1",
+        "T": "String"
+      }
+    ]
+  },
+  {
+    "Id": "lang-hotkey",
+    "Cat": "Input",
+    "Name": "Alt+Shift language switching off",
+    "Level": "Safe",
+    "Rec": true,
+    "After": "signout",
+    "Desc": "Stops Alt+Shift from switching keyboard layout mid-game. Win+Space still switches.",
+    "Available": {
+      "$ps": "(Get-HardwareFacts).Layouts -gt 1"
+    },
+    "Reg": [
+      {
+        "P": "HKCU:\\Keyboard Layout\\Toggle",
+        "N": "Hotkey",
+        "On": "3",
+        "Off": "1",
+        "T": "String"
+      },
+      {
+        "P": "HKCU:\\Keyboard Layout\\Toggle",
+        "N": "Language Hotkey",
+        "On": "3",
+        "Off": "1",
+        "T": "String"
+      },
+      {
+        "P": "HKCU:\\Keyboard Layout\\Toggle",
+        "N": "Layout Hotkey",
+        "On": "3",
+        "Off": "2",
+        "T": "String"
+      }
+    ]
+  },
+  {
+    "Id": "discord-hwaccel",
+    "Cat": "Discord",
+    "Name": "Discord hardware acceleration off",
+    "Level": "Safe",
+    "Rec": false,
+    "Desc": "Discord stops using your graphics card, leaving all of it for the game. Discord itself scrolls and plays videos a little less smoothly. If Discord is open, it closes and reopens to apply this.",
+    "Info": "%APPDATA%\\discord\\settings.json: enableHardwareAcceleration = false   (default: true)",
+    "Available": {
+      "$ps": "Test-Path $discordSettings"
+    },
+    "Detect": {
+      "$ps": "$s = Get-DiscordSettings; [bool]($s -and $s.enableHardwareAcceleration -eq $false)"
+    },
+    "Apply": {
+      "$ps": "Set-DiscordSetting 'enableHardwareAcceleration' $false"
+    },
+    "Revert": {
+      "$ps": "Set-DiscordSetting 'enableHardwareAcceleration' $true"
+    }
+  },
+  {
+    "Id": "discord-priority",
+    "Cat": "Discord",
+    "Name": "Discord runs at below-normal priority",
+    "Level": "Moderate",
+    "Rec": false,
+    "Desc": "Discord never competes with your game for CPU time. Takes effect the next time Discord starts. If voice ever sounds robotic while you play, turn this off.",
+    "Available": {
+      "$ps": "Test-DiscordInstalled"
+    },
+    "Reg": [
+      {
+        "P": "HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options\\Discord.exe\\PerfOptions",
+        "N": "CpuPriorityClass",
+        "On": 5,
+        "Off": null,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "svc-maps",
+    "Cat": "Services",
+    "Name": "Downloaded Maps Manager",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Offline maps for the Maps app.",
+    "Svc": [
+      {
+        "N": "MapsBroker",
+        "D": "delayed-auto"
+      }
+    ]
+  },
+  {
+    "Id": "svc-retaildemo",
+    "Cat": "Services",
+    "Name": "Retail demo",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Store display mode for PCs in shops.",
+    "Svc": [
+      {
+        "N": "RetailDemo",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-wer",
+    "Cat": "Services",
+    "Name": "Error reporting",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Sends crash reports to Microsoft.",
+    "Svc": [
+      {
+        "N": "WerSvc",
+        "D": "demand"
+      },
+      {
+        "N": "wercplsupport",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-phone",
+    "Cat": "Services",
+    "Name": "Phone service",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Phone calls through Phone Link.",
+    "Svc": [
+      {
+        "N": "PhoneSvc",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-parental",
+    "Cat": "Services",
+    "Name": "Parental controls",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Family Safety screen-time limits.",
+    "Svc": [
+      {
+        "N": "WpcMonSvc",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-payments",
+    "Cat": "Services",
+    "Name": "NFC payments and Wallet",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Tap-to-pay on devices with NFC.",
+    "Svc": [
+      {
+        "N": "SEMgrSvc",
+        "D": "demand"
+      },
+      {
+        "N": "WalletService",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-linktracking",
+    "Cat": "Services",
+    "Name": "Distributed link tracking",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Keeps shortcuts working when files move between PCs on a company network.",
+    "Svc": [
+      {
+        "N": "TrkWks",
+        "D": "auto"
+      }
+    ]
+  },
+  {
+    "Id": "svc-diaghub",
+    "Cat": "Services",
+    "Name": "Developer diagnostics",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Diagnostics hub and diagnostic execution, used by developer tools.",
+    "Svc": [
+      {
+        "N": "diagnosticshub.standardcollector.service",
+        "D": "demand"
+      },
+      {
+        "N": "diagsvc",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-perflogs",
+    "Cat": "Services",
+    "Name": "Event forwarding and performance logs",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Sending event logs to other PCs, and Performance Monitor data logging.",
+    "Svc": [
+      {
+        "N": "Wecsvc",
+        "D": "demand"
+      },
+      {
+        "N": "pla",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-insider",
+    "Cat": "Services",
+    "Name": "Windows Insider",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Only for preview builds of Windows.",
+    "Svc": [
+      {
+        "N": "wisvc",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-mediasharing",
+    "Cat": "Services",
+    "Name": "Media sharing",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Windows Media Player library sharing to other devices.",
+    "Svc": [
+      {
+        "N": "WMPNetworkSvc",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-alljoyn",
+    "Cat": "Services",
+    "Name": "AllJoyn router",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Old smart-home device protocol.",
+    "Svc": [
+      {
+        "N": "AJRouter",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-smartcard",
+    "Cat": "Services",
+    "Name": "Smart cards",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Smart card readers, mostly for work sign-in.",
+    "Svc": [
+      {
+        "N": "SCardSvr",
+        "D": "demand"
+      },
+      {
+        "N": "ScDeviceEnum",
+        "D": "demand"
+      },
+      {
+        "N": "SCPolicySvc",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-domain",
+    "Cat": "Services",
+    "Name": "Domain sign-in",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Only for work PCs joined to a company domain.",
+    "Svc": [
+      {
+        "N": "Netlogon",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-offlinefiles",
+    "Cat": "Services",
+    "Name": "Offline files",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Offline copies of network-share files.",
+    "Svc": [
+      {
+        "N": "CscService",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-sensors",
+    "Cat": "Services",
+    "Name": "Sensors",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Screen rotation and light sensors on laptops and tablets.",
+    "Svc": [
+      {
+        "N": "SensorService",
+        "D": "demand"
+      },
+      {
+        "N": "SensorDataService",
+        "D": "demand"
+      },
+      {
+        "N": "SensrSvc",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-hotspot",
+    "Cat": "Services",
+    "Name": "Mobile hotspot",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Sharing this PC's connection over Wi-Fi.",
+    "Svc": [
+      {
+        "N": "icssvc",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-winrm",
+    "Cat": "Services",
+    "Name": "Remote management (WinRM)",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Remote PowerShell for IT admins.",
+    "Svc": [
+      {
+        "N": "WinRM",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-oldnet",
+    "Cat": "Services",
+    "Name": "Rarely used network services",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "iSCSI network storage, the old RPC Locator and Windows Connect Now (WPS Wi-Fi setup).",
+    "Svc": [
+      {
+        "N": "MSiSCSI",
+        "D": "demand"
+      },
+      {
+        "N": "RpcLocator",
+        "D": "demand"
+      },
+      {
+        "N": "wcncsvc",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-embedded",
+    "Cat": "Services",
+    "Name": "Embedded mode",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Background apps for Windows IoT devices.",
+    "Info": "Service embeddedmode (Embedded Mode) = Disabled   (default: Manual)",
+    "Missing": "Windows locks this service on this PC, so there is nothing to change. It only starts when something needs it.",
+    "Available": {
+      "$ps": "Test-SvcUsable 'embeddedmode'"
+    },
+    "Detect": {
+      "$ps": "[string](Get-Service -Name embeddedmode).StartType -eq 'Disabled'"
+    },
+    "Apply": {
+      "$ps": "if (Set-SvcLockable 'embeddedmode' 'disabled') { Stop-Service -Name embeddedmode -Force -NoWait -ErrorAction SilentlyContinue }"
+    },
+    "Revert": {
+      "$ps": "$null = Set-SvcLockable 'embeddedmode' 'demand'"
+    }
+  },
+  {
+    "Id": "svc-hyperv",
+    "Cat": "Services",
+    "Name": "Hyper-V services",
+    "Level": "Safe",
+    "Rec": {
+      "$ps": "-not (Get-HardwareFacts).IsVm"
+    },
+    "Desc": "Only used when Windows runs inside a virtual machine or hosts Hyper-V VMs.",
+    "Svc": [
+      {
+        "N": "vmickvpexchange",
+        "D": "demand"
+      },
+      {
+        "N": "vmicguestinterface",
+        "D": "demand"
+      },
+      {
+        "N": "vmicshutdown",
+        "D": "demand"
+      },
+      {
+        "N": "vmicheartbeat",
+        "D": "demand"
+      },
+      {
+        "N": "vmicvmsession",
+        "D": "demand"
+      },
+      {
+        "N": "vmicrdv",
+        "D": "demand"
+      },
+      {
+        "N": "vmictimesync",
+        "D": "demand"
+      },
+      {
+        "N": "vmicvss",
+        "D": "demand"
+      },
+      {
+        "N": "HvHost",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-bluetooth",
+    "Cat": "Services",
+    "Name": "Bluetooth",
+    "Level": "Moderate",
+    "Rec": {
+      "$ps": "-not (Get-HardwareFacts).Bluetooth"
+    },
+    "Desc": "Turn off only if you use no Bluetooth headset, controller or mouse. Recommended only when no Bluetooth adapter is found.",
+    "Svc": [
+      {
+        "N": "bthserv",
+        "D": "demand"
+      },
+      {
+        "N": "BTAGService",
+        "D": "demand"
+      },
+      {
+        "N": "BthAvctpSvc",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-dynamiclock",
+    "Cat": "Services",
+    "Name": "Dynamic Lock",
+    "Level": "Moderate",
+    "Rec": {
+      "$ps": "-not (Get-HardwareFacts).Bluetooth"
+    },
+    "Desc": "Locks the PC when your phone walks away over Bluetooth. Recommended only when no Bluetooth adapter is found.",
+    "Svc": [
+      {
+        "N": "NaturalAuthentication",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-camera",
+    "Cat": "Services",
+    "Name": "Camera frame server",
+    "Level": "Moderate",
+    "Rec": {
+      "$ps": "-not (Get-HardwareFacts).Camera"
+    },
+    "Desc": "Shares a webcam between apps. Recommended only when no camera is found.",
+    "Svc": [
+      {
+        "N": "FrameServer",
+        "D": "demand"
+      },
+      {
+        "N": "FrameServerMonitor",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-scanners",
+    "Cat": "Services",
+    "Name": "Scanners and cameras (WIA)",
+    "Level": "Moderate",
+    "Rec": {
+      "$ps": "-not (Get-HardwareFacts).Imaging"
+    },
+    "Desc": "Scanning and importing photos from cameras. Recommended only when no scanner or camera is found.",
+    "Svc": [
+      {
+        "N": "stisvc",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-rdp",
+    "Cat": "Services",
+    "Name": "Remote Desktop host",
+    "Level": "Moderate",
+    "Rec": {
+      "$ps": "-not (Get-HardwareFacts).Rdp"
+    },
+    "Desc": "Other PCs connecting to this one with Remote Desktop. Recommended only when Remote Desktop is turned off.",
+    "Svc": [
+      {
+        "N": "TermService",
+        "D": "demand"
+      },
+      {
+        "N": "SessionEnv",
+        "D": "demand"
+      },
+      {
+        "N": "UmRdpService",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-print",
+    "Cat": "Services",
+    "Name": "Printing",
+    "Level": "Moderate",
+    "Rec": false,
+    "Desc": "Turn off only if you never print. This also stops \"Microsoft Print to PDF\".",
+    "Svc": [
+      {
+        "N": "Spooler",
+        "D": "auto"
+      },
+      {
+        "N": "PrintNotify",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-autoplay",
+    "Cat": "Services",
+    "Name": "AutoPlay",
+    "Level": "Moderate",
+    "Rec": false,
+    "Desc": "The pop-up that asks what to do when you plug in a USB drive, phone or disc.",
+    "Svc": [
+      {
+        "N": "ShellHWDetection",
+        "D": "auto"
+      }
+    ]
+  },
+  {
+    "Id": "svc-location",
+    "Cat": "Services",
+    "Name": "Location",
+    "Level": "Moderate",
+    "Rec": false,
+    "Desc": "Apps can't see your location. \"Set time zone automatically\" stops working.",
+    "Svc": [
+      {
+        "N": "lfsvc",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-biometrics",
+    "Cat": "Services",
+    "Name": "Windows Hello face and fingerprint",
+    "Level": "Moderate",
+    "Rec": false,
+    "Desc": "Turn off if you sign in with a PIN or password only.",
+    "Svc": [
+      {
+        "N": "WbioSrvc",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-netdiscovery",
+    "Cat": "Services",
+    "Name": "Network discovery",
+    "Level": "Moderate",
+    "Rec": false,
+    "Desc": "Hides this PC from other PCs on your home network and stops it browsing for them. Shared folders on this PC stop showing up.",
+    "Svc": [
+      {
+        "N": "FDResPub",
+        "D": "demand"
+      },
+      {
+        "N": "fdPHost",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-ics",
+    "Cat": "Services",
+    "Name": "Internet connection sharing",
+    "Level": "Moderate",
+    "Rec": false,
+    "Desc": "Sharing this PC's internet with another device over a cable.",
+    "Svc": [
+      {
+        "N": "SharedAccess",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-msdtc",
+    "Cat": "Services",
+    "Name": "Distributed transactions",
+    "Level": "Moderate",
+    "Rec": false,
+    "Desc": "Used by some business and database software.",
+    "Svc": [
+      {
+        "N": "MSDTC",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-diagnostics",
+    "Cat": "Services",
+    "Name": "Diagnostic policy",
+    "Level": "Moderate",
+    "Rec": false,
+    "Desc": "Problem detection and the built-in troubleshooters. Troubleshooters stop working.",
+    "Svc": [
+      {
+        "N": "DPS",
+        "D": "auto"
+      },
+      {
+        "N": "WdiServiceHost",
+        "D": "demand"
+      },
+      {
+        "N": "WdiSystemHost",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-compat",
+    "Cat": "Services",
+    "Name": "Program compatibility assistant",
+    "Level": "Moderate",
+    "Rec": false,
+    "Desc": "Pop-ups about old programs that may not work properly.",
+    "Svc": [
+      {
+        "N": "PcaSvc",
+        "D": "delayed-auto"
+      }
+    ]
+  },
+  {
+    "Id": "svc-seclogon",
+    "Cat": "Services",
+    "Name": "Secondary logon",
+    "Level": "Moderate",
+    "Rec": false,
+    "Desc": "\"Run as different user\". Rarely used at home.",
+    "Svc": [
+      {
+        "N": "seclogon",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-sysmain",
+    "Cat": "Services",
+    "Name": "SysMain (Superfetch)",
+    "Level": "Moderate",
+    "Rec": false,
+    "Desc": "Preloads apps you use often into spare RAM. Off can make apps and games load a little slower; on a fast NVMe the difference is small.",
+    "Svc": [
+      {
+        "N": "SysMain",
+        "D": "auto"
+      }
+    ]
+  },
+  {
+    "Id": "svc-search",
+    "Cat": "Services",
+    "Name": "Windows Search indexing",
+    "Level": "Advanced",
+    "Rec": false,
+    "Desc": "Stops the file index. Searching for files in Start and File Explorer becomes much slower.",
+    "Svc": [
+      {
+        "N": "WSearch",
+        "D": "delayed-auto"
+      }
+    ]
+  },
+  {
+    "Id": "svc-xbox",
+    "Cat": "Services",
+    "Name": "Xbox services",
+    "Level": "Advanced",
+    "Rec": {
+      "$ps": "$false -and -not (Test-DualCcdX3D)"
+    },
+    "Desc": "Breaks Xbox sign-in in games, Game Pass, cloud saves and Xbox controller accessory updates. Dual-chiplet Ryzen X3D (7900X3D, 7950X3D, 9900X3D, 9950X3D): AMD's 3D V-Cache driver uses Xbox Game Bar to spot a game and park the chiplet without the V-Cache, so RGF21 doesn't recommend this there and presets skip it.",
+    "Svc": [
+      {
+        "N": "XblAuthManager",
+        "D": "demand"
+      },
+      {
+        "N": "XblGameSave",
+        "D": "demand"
+      },
+      {
+        "N": "XboxNetApiSvc",
+        "D": "demand"
+      },
+      {
+        "N": "XboxGipSvc",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "hung-app-timeout",
+    "Cat": "Responsiveness",
+    "Name": "Faster shutdown and frozen-app detection",
+    "Level": "Moderate",
+    "Rec": false,
+    "After": "signout",
+    "Desc": "Windows treats an app as not responding after 2 seconds instead of 5, and waits 5 seconds instead of 20 for apps to close at shutdown. You still get the screen asking about unsaved work.",
+    "Reg": [
+      {
+        "P": "HKCU:\\Control Panel\\Desktop",
+        "N": "HungAppTimeout",
+        "On": "2000",
+        "Off": null,
+        "T": "String"
+      },
+      {
+        "P": "HKCU:\\Control Panel\\Desktop",
+        "N": "WaitToKillAppTimeout",
+        "On": "5000",
+        "Off": null,
+        "T": "String"
+      }
+    ]
+  },
+  {
+    "Id": "hover-time",
+    "Cat": "Responsiveness",
+    "Name": "Faster hover previews",
+    "Level": "Safe",
+    "Rec": false,
+    "After": "signout",
+    "Desc": "Tooltips and taskbar previews appear after 100 ms instead of 400 ms when you rest the mouse on something.",
+    "Reg": [
+      {
+        "P": "HKCU:\\Control Panel\\Mouse",
+        "N": "MouseHoverTime",
+        "On": "100",
+        "Off": "400",
+        "T": "String"
+      }
+    ]
+  },
+  {
+    "Id": "explorer-separate",
+    "Cat": "Responsiveness",
+    "Name": "File Explorer windows in their own process",
+    "Level": "Moderate",
+    "Rec": false,
+    "After": "explorer",
+    "Desc": "A File Explorer window that hangs or crashes no longer freezes the taskbar and desktop with it. Uses a little more memory.",
+    "Reg": [
+      {
+        "P": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "N": "SeparateProcess",
+        "On": 1,
+        "Off": 0,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "explorer-no-recent",
+    "Cat": "Responsiveness",
+    "Name": "Quick access without recent files",
+    "Level": "Safe",
+    "Rec": false,
+    "After": "explorer",
+    "Desc": "File Explorer's Home / Quick access stops listing recent files and frequent folders, so it opens faster. Pinned folders stay.",
+    "Reg": [
+      {
+        "P": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer",
+        "N": "ShowRecent",
+        "On": 0,
+        "Off": null,
+        "T": "DWord"
+      },
+      {
+        "P": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer",
+        "N": "ShowFrequent",
+        "On": 0,
+        "Off": null,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "explorer-this-pc",
+    "Cat": "Responsiveness",
+    "Name": "File Explorer opens on This PC",
+    "Level": "Safe",
+    "Rec": true,
+    "After": "explorer",
+    "Desc": "File Explorer starts on This PC with your drives, instead of Home with recent files and cloud suggestions.",
+    "Reg": [
+      {
+        "P": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "N": "LaunchTo",
+        "On": 1,
+        "Off": null,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "classic-context-menu",
+    "Cat": "Responsiveness",
+    "Name": "Full right-click menu right away",
+    "Level": "Safe",
+    "Rec": false,
+    "After": "explorer",
+    "Desc": "Windows 11 shows the full classic right-click menu straight away, without clicking Show more options.",
+    "Info": [
+      "Creates HKCU\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32 with an empty default value.",
+      "Off deletes that key again."
+    ],
+    "Available": {
+      "$ps": "[Environment]::OSVersion.Version.Build -ge 22000"
+    },
+    "Detect": {
+      "$ps": "$k = 'HKCU:\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32'; (Test-Path $k) -and ((Get-Item $k).GetValue('') -eq '')"
+    },
+    "Apply": {
+      "$ps": "$k = 'HKCU:\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32'; New-Item -Path $k -Force | Out-Null; Set-ItemProperty -Path $k -Name '(default)' -Value ''"
+    },
+    "Revert": {
+      "$ps": "Remove-Item -Path 'HKCU:\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}' -Recurse -Force -ErrorAction SilentlyContinue"
+    }
+  },
+  {
+    "Id": "alt-tab-windows",
+    "Cat": "Input",
+    "Name": "Alt+Tab shows only windows",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Alt+Tab no longer lists every Edge tab, so getting back into your game takes one press.",
+    "Reg": [
+      {
+        "P": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "N": "MultiTaskingAltTabFilter",
+        "On": 3,
+        "Off": null,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "aero-shake",
+    "Cat": "Input",
+    "Name": "Shake to minimize off",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Shaking a window by its title bar no longer minimizes all your other windows by accident.",
+    "Reg": [
+      {
+        "P": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "N": "DisallowShaking",
+        "On": 1,
+        "Off": null,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "ink-workspace",
+    "Cat": "Input",
+    "Name": "Windows Ink Workspace off",
+    "Level": "Safe",
+    "Rec": false,
+    "Desc": "Turns off the Windows Ink Workspace and its pen-button shortcuts. For pen tablets; the pen itself keeps working.",
+    "Reg": [
+      {
+        "P": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\WindowsInkWorkspace",
+        "N": "AllowWindowsInkWorkspace",
+        "On": 0,
+        "Off": null,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "maintenance-wake",
+    "Cat": "Power",
+    "Name": "Maintenance can't wake the PC",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Windows' nightly automatic maintenance no longer wakes your PC from sleep. It still runs when the PC is on and idle.",
+    "Reg": [
+      {
+        "P": "HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Schedule\\Maintenance",
+        "N": "WakeUp",
+        "On": 0,
+        "Off": null,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "file-extensions",
+    "Cat": "System",
+    "Name": "Show file extensions",
+    "Level": "Safe",
+    "Rec": true,
+    "After": "explorer",
+    "Desc": "File Explorer shows the end of every file name (.exe, .zip, .cfg), so a fake document that is really a program is easy to spot.",
+    "Reg": [
+      {
+        "P": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "N": "HideFileExt",
+        "On": 0,
+        "Off": 1,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "long-paths",
+    "Cat": "System",
+    "Name": "Long file paths",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Programs that support it can use paths longer than 260 characters. Fixes errors with deep mod and game folders.",
+    "Reg": [
+      {
+        "P": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\FileSystem",
+        "N": "LongPathsEnabled",
+        "On": 1,
+        "Off": 0,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "app-archiving",
+    "Cat": "System",
+    "Name": "Don't archive unused apps",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Windows 11 stops removing Store apps and games you haven't opened in a while to save space, so they are ready when you want them.",
+    "Reg": [
+      {
+        "P": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Appx",
+        "N": "AllowAutomaticAppArchiving",
+        "On": 0,
+        "Off": null,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "fault-tolerant-heap",
+    "Cat": "System",
+    "Name": "Fault Tolerant Heap off",
+    "Level": "Moderate",
+    "Rec": false,
+    "After": "restart",
+    "Desc": "Windows stops adding slow memory safety shims to a game after it crashes a few times. Keeps performance steady, but an app that really is buggy may crash more often.",
+    "Reg": [
+      {
+        "P": "HKLM:\\SOFTWARE\\Microsoft\\FTH",
+        "N": "Enabled",
+        "On": 0,
+        "Off": 1,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "device-apps",
+    "Cat": "System",
+    "Name": "No manufacturer apps for new devices",
+    "Level": "Safe",
+    "Rec": true,
+    "Desc": "Windows stops downloading manufacturer apps and custom icons when you plug in a device. Drivers still install normally.",
+    "Reg": [
+      {
+        "P": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Device Metadata",
+        "N": "PreventDeviceMetadataFromNetwork",
+        "On": 1,
+        "Off": 0,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "gpu-timeout",
+    "Cat": "System",
+    "Name": "Longer GPU timeout",
+    "Level": "Moderate",
+    "Rec": false,
+    "After": "restart",
+    "Desc": "Windows waits 10 seconds instead of 2 before it resets a busy graphics driver, so long shader compiles and heavy loading screens stop ending in \"Display driver stopped responding\" or a black flash. GPU crash recovery stays on. Only turn it on if you get those resets.",
+    "Info": [
+      "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\TdrDelay = 10   (Windows default: 2 seconds, value absent)",
+      "HKLM\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\TdrDdiDelay = 10   (Windows default: 5 seconds, value absent)",
+      "Revert deletes both values. A real driver hang now takes up to 10 seconds to recover instead of 2."
+    ],
+    "Reg": [
+      {
+        "P": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers",
+        "N": "TdrDelay",
+        "On": 10,
+        "Off": null,
+        "T": "DWord"
+      },
+      {
+        "P": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers",
+        "N": "TdrDdiDelay",
+        "On": 10,
+        "Off": null,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "gpu-irq-affinity",
+    "Cat": "System",
+    "Name": "Graphics card interrupts on their own core",
+    "Level": "Advanced",
+    "Rec": false,
+    "After": "restart",
+    "Desc": "Moves the graphics card's interrupts off CPU 0, where Windows handles most other devices, onto one fast core picked for your CPU. Can smooth out frame time spikes on some PCs and does nothing on others, so test it with the Benchmark before and after. Turn it off if games stutter more.",
+    "Info": [
+      "HKLM\\SYSTEM\\CurrentControlSet\\Enum\\<graphics card>\\Device Parameters\\Interrupt Management\\Affinity Policy",
+      "DevicePolicy = 4 (IrqPolicySpecifiedProcessors)   AssignmentSetOverride = one CPU (8-byte mask)   (Windows default: values absent)",
+      "Core choice: never CPU 0 or its twin thread; the first real core after it; P-cores only on Intel hybrid CPUs. Not offered with fewer than 4 cores, more than 64 threads or in a VM.",
+      "Your old values are saved in %LOCALAPPDATA%\\cali tweaks\\irq-gpu-previous.json and turning it off puts them back exactly. A driver reinstall can reset it."
+    ],
+    "Available": {
+      "$ps": "(Test-Path -LiteralPath (Get-IrqBackupFile 'gpu')) -or ((Get-IrqPlan).Gpu -ge 1 -and @(Get-IrqGpus).Count -gt 0)"
+    },
+    "Missing": "Not offered on this PC: it needs a CPU with 4 or more cores (64 or fewer threads), a PCI graphics card, and no virtual machine.",
+    "Live": {
+      "$ps": "Get-IrqLive 'gpu'"
+    },
+    "Detect": {
+      "$ps": "Test-IrqAffinity 'gpu'"
+    },
+    "Apply": {
+      "$ps": "Set-IrqAffinity 'gpu' (Get-IrqGpus) (Get-IrqPlan).Gpu"
+    },
+    "Revert": {
+      "$ps": "Restore-IrqAffinity 'gpu'"
+    }
+  },
+  {
+    "Id": "gpu-msi",
+    "Cat": "System",
+    "Name": "Graphics card on MSI interrupts",
+    "Level": "Moderate",
+    "Rec": false,
+    "After": "restart",
+    "Desc": "Makes the graphics card use message-signaled interrupts instead of old shared line interrupts. Most new NVIDIA and AMD cards already do this, and then it shows as on. Only offered when the card supports MSI. If the screen acts up after the restart, turn it off again.",
+    "Info": "Driver updates can switch it back; open this page again to check.",
+    "Reg": {
+      "$ps": "foreach ($g in Get-IrqGpus) { if (Test-IrqMsiCapable $g.InstanceId) { $k = \"HKLM:\\SYSTEM\\CurrentControlSet\\Enum\\$($g.InstanceId)\\Device Parameters\\Interrupt Management\\MessageSignaledInterruptProperties\"; if (Test-Path -LiteralPath $k) { RegEntry $k 'MSISupported' 1 0 } } }"
+    }
+  },
+  {
+    "Id": "bsod-details",
+    "Cat": "System",
+    "Name": "Detailed blue screen info",
+    "Level": "Safe",
+    "Rec": false,
+    "Desc": "A blue screen shows the full error parameters, which helps you or support find the driver that crashed.",
+    "Reg": [
+      {
+        "P": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\CrashControl",
+        "N": "DisplayParameters",
+        "On": 1,
+        "Off": null,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "verbose-status",
+    "Cat": "System",
+    "Name": "Show what Windows is doing at startup",
+    "Level": "Safe",
+    "Rec": false,
+    "Desc": "Start-up, sign-in and shutdown screens say what Windows is working on, so you can see what makes them slow.",
+    "Reg": [
+      {
+        "P": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System",
+        "N": "VerboseStatus",
+        "On": 1,
+        "Off": null,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "devmgr-unused-devices",
+    "Cat": "System",
+    "Name": "Disable unused system devices",
+    "Level": "Moderate",
+    "Rec": false,
+    "After": "restart",
+    "Desc": "Turns off Device Manager entries a gaming PC never uses: the kernel debug network adapter, the motherboard beeper, the phone-over-Wi-Fi bus and the Remote Desktop device bus. A small cleanup, not an FPS boost. Off turns exactly these back on.",
+    "Info": [
+      "Microsoft Kernel Debug Network Adapter (ROOT\\KDNIC) - only for debugging Windows over a network. Skipped while kernel debugging is on.",
+      "System speaker (ACPI\\PNP0800) - the motherboard beeper. Normal sound is not affected.",
+      "Composite Bus Enumerator (ROOT\\COMPOSITEBUS) - phones and cameras over Wi-Fi or Bluetooth (MTP). USB phones, controllers and headsets keep working.",
+      "Remote Desktop Device Redirector Bus (ROOT\\RDPBUS) - sound, USB and printers for people who Remote Desktop into this PC. Only touched while Remote Desktop into this PC is off.",
+      "Devices you already disabled are left alone. The disabled list is saved in %LOCALAPPDATA%\\cali tweaks\\devmgr-disabled.json; Off enables exactly those again.",
+      "Never touched: storage, GPU, sound, input, network cards, chipset, HPET, Intel ME, SMBIOS, WAN Miniports (VPNs need them), the virtual drive enumerator (ISO mounting), Hyper-V, WSL and anti-cheat."
+    ],
+    "Available": {
+      "$ps": "@(Get-DevmgrCandidates).Count -gt 0"
+    },
+    "Missing": "None of the unused system devices are on this PC.",
+    "Detect": {
+      "$ps": "Test-DevmgrUnusedOff"
+    },
+    "Apply": {
+      "$ps": "Disable-DevmgrUnused"
+    },
+    "Revert": {
+      "$ps": "Enable-DevmgrUnused"
+    }
+  },
+  {
+    "Id": "prefer-ipv4",
+    "Cat": "Network",
+    "Name": "Prefer IPv4 over IPv6",
+    "Level": "Advanced",
+    "Rec": false,
+    "After": "restart",
+    "Desc": "Windows tries IPv4 first. Can help if your provider's IPv6 route to game servers is slower. IPv6 stays on; Microsoft's supported way, not disabling it.",
+    "Reg": [
+      {
+        "P": "HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Tcpip6\\Parameters",
+        "N": "DisabledComponents",
+        "On": 32,
+        "Off": null,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "dns-negative-cache",
+    "Cat": "Network",
+    "Name": "Don't remember failed DNS lookups",
+    "Level": "Safe",
+    "Rec": false,
+    "After": "restart",
+    "Desc": "When a lookup fails during a connection drop, Windows retries it right away instead of reusing the failure for several minutes. Faster reconnects to game servers.",
+    "Reg": [
+      {
+        "P": "HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Dnscache\\Parameters",
+        "N": "MaxNegativeCacheTtl",
+        "On": 0,
+        "Off": null,
+        "T": "DWord"
+      }
+    ]
+  },
+  {
+    "Id": "svc-fax",
+    "Cat": "Services",
+    "Name": "Fax",
+    "Level": "Safe",
+    "Rec": false,
+    "Desc": "Sending and receiving faxes from this PC.",
+    "Svc": [
+      {
+        "N": "Fax",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-pushinstall",
+    "Cat": "Services",
+    "Name": "Remote app installs",
+    "Level": "Safe",
+    "Rec": false,
+    "Desc": "Installing Store apps on this PC from the web or another device.",
+    "Svc": [
+      {
+        "N": "PushToInstall",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-mixedreality",
+    "Cat": "Services",
+    "Name": "Mixed reality",
+    "Level": "Safe",
+    "Rec": false,
+    "Desc": "Windows Mixed Reality headsets and spatial data. Other VR headsets (SteamVR, Quest Link) do not use these.",
+    "Svc": [
+      {
+        "N": "spectrum",
+        "D": "demand"
+      },
+      {
+        "N": "perceptionsimulation",
+        "D": "demand"
+      },
+      {
+        "N": "SharedRealitySvc",
+        "D": "demand"
+      },
+      {
+        "N": "MixedRealityOpenXRSvc",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-lltd",
+    "Cat": "Services",
+    "Name": "Network map",
+    "Level": "Safe",
+    "Rec": false,
+    "Desc": "Draws the old Network map in Control Panel. Not needed to connect or game.",
+    "Svc": [
+      {
+        "N": "lltdsvc",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-branchcache",
+    "Cat": "Services",
+    "Name": "BranchCache",
+    "Level": "Safe",
+    "Rec": false,
+    "Desc": "Office-network file caching between company PCs.",
+    "Svc": [
+      {
+        "N": "PeerDistSvc",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-kiosk",
+    "Cat": "Services",
+    "Name": "Kiosk mode",
+    "Level": "Safe",
+    "Rec": false,
+    "Desc": "Assigned Access, for PCs locked to a single app.",
+    "Svc": [
+      {
+        "N": "AssignedAccessManagerSvc",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-troubleshoot",
+    "Cat": "Services",
+    "Name": "Recommended troubleshooting",
+    "Level": "Safe",
+    "Rec": false,
+    "Desc": "Windows running troubleshooters on its own. You can still run them yourself from Settings.",
+    "Svc": [
+      {
+        "N": "TroubleshootingSvc",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-workfolders",
+    "Cat": "Services",
+    "Name": "Work Folders",
+    "Level": "Safe",
+    "Rec": false,
+    "Desc": "Syncing files with a company Work Folders server.",
+    "Svc": [
+      {
+        "N": "workfolderssvc",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-netautosetup",
+    "Cat": "Services",
+    "Name": "Network device auto-setup",
+    "Level": "Moderate",
+    "Rec": false,
+    "Desc": "Windows finding and installing printers, TVs and other devices on your network by itself. Add them by hand instead.",
+    "Svc": [
+      {
+        "N": "NcdAutoSetup",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "svc-cellular",
+    "Cat": "Services",
+    "Name": "Mobile data (cellular)",
+    "Level": "Moderate",
+    "Rec": false,
+    "Desc": "SIM and LTE/5G modems and cellular time sync. Keep it on for a laptop with a SIM card.",
+    "Svc": [
+      {
+        "N": "WwanSvc",
+        "D": "demand"
+      },
+      {
+        "N": "autotimesvc",
+        "D": "demand"
+      }
+    ]
+  },
+  {
+    "Id": "startup-lower-background",
+    "Cat": "Services",
+    "Name": "Lower background apps at startup",
+    "Level": "Moderate",
+    "Rec": false,
+    "After": "restart",
+    "Desc": "Adds a small RGF21 task that runs 1 minute after Windows starts and gives updaters, telemetry, OneDrive and RGB/vendor helpers lower CPU and disk priority, so your game wins when both want the PC. Updater services also start a little later instead of during boot. Nothing is disabled. Turn it off if OneDrive or an updater feels too slow.",
+    "Info": [
+      "Startup task: Task Scheduler > RGF21 > RGF21 Lower Background (SYSTEM, hidden, 1 minute after startup and after sign-in). It runs %ProgramData%\\RGF21\\lower-background.ps1, which only administrators can change.",
+      "Lower priority (only programs found on this PC): Windows Search indexer, Windows telemetry (CompatTelRunner, DeviceCensus), OneDrive, Edge, Google, Adobe and Office updaters, AMD User Experience telemetry, Logitech G HUB updater, ASUS Aura lighting, Razer Central. Set with Image File Execution Options PerfOptions, so it applies every time they start.",
+      "The task also lowers the background svchost that runs only telemetry and maintenance services (DiagTrack, WAP push, link tracking, maps, compatibility assistant, error reporting, SysMain, location).",
+      "Delayed start (only if set to Automatic now): DiagTrack, Edge, Google, Adobe, Brave and Dropbox updaters, Logitech G HUB updater. Services already Manual or Disabled (for example by other Services switches) are left alone.",
+      "Never touched: anti-cheat (Vanguard, Easy Anti-Cheat, BattlEye, FACEIT), sound, network and VPNs (ExitLag), Windows Update, Defender, mouse/keyboard software, GPU drivers and the NVIDIA/AMD containers (overlay and recording), Steam, Discord (has its own switch), Xbox services, your games.",
+      "Previous values are saved in %ProgramData%\\RGF21\\startup-lower-previous.json. Off removes the task and script and puts back exactly what was there before (priorities fully back after a restart)."
+    ],
+    "Live": {
+      "$ps": "Get-StartupLowerLive"
+    },
+    "Detect": {
+      "$ps": "Test-StartupLowering"
+    },
+    "Apply": {
+      "$ps": "Enable-StartupLowering"
+    },
+    "Revert": {
+      "$ps": "Disable-StartupLowering"
+    }
+  },
+  {
+    "Id": "audio-oem-overlays",
+    "Cat": "Audio",
+    "Name": "Vendor sound overlays off",
+    "Level": "Moderate",
+    "Rec": false,
+    "Section": "Extras",
+    "Desc": "Stops Nahimic, ASUS Sonic Studio / Sonic Radar and SteelSeries Sonar from running in the background and starting with Windows. They add an extra processing path and overlays. Your sound driver stays installed; turn this off again if you use their equalizer.",
+    "Info": "Services and startup entries matching Nahimic, A-Volute, Sonic Studio, Sonic Radar, SonicSuite or SteelSeries Sonar: stopped, start type Disabled, startup entry off (Task Manager style). Off restores the previous start types and startup entries. No driver is removed.",
+    "Missing": "None of these sound tools is installed.",
+    "Available": {
+      "$ps": "Test-AudioOverlaysPresent"
+    },
+    "Detect": {
+      "$ps": "Test-AudioOverlaysOff"
+    },
+    "Apply": {
+      "$ps": "Disable-AudioOverlays"
+    },
+    "Revert": {
+      "$ps": "Enable-AudioOverlays"
+    }
+  },
+  {
+    "Id": "audio-unused-devices",
+    "Cat": "Audio",
+    "Name": "Disable unused sound devices",
+    "Level": "Moderate",
+    "Rec": false,
+    "Section": "Devices",
+    "Desc": "Disables playback and recording devices you are not using (for example the monitor's HDMI sound or a second mic), so they can't take over as default or wake up mid-game. Your current default devices and Bluetooth devices are never touched.",
+    "Info": "Every active sound device that is not a default playback/recording device (normal, multimedia or communications) and not Bluetooth is disabled like Disable in the Sound control panel. The list is saved; off enables exactly those again.",
+    "Available": {
+      "$ps": "try { Initialize-AudioNative; @([RgfAudio]::ActiveIds(0)).Count -gt 0 } catch { $false }"
+    },
+    "Missing": "No sound devices found.",
+    "Detect": {
+      "$ps": "Test-AudioUnusedOff"
+    },
+    "Apply": {
+      "$ps": "Disable-AudioUnused"
+    },
+    "Revert": {
+      "$ps": "Enable-AudioUnused"
+    }
+  },
+  {
+    "Id": "nv-fps-cap",
+    "Cat": "NVIDIA",
+    "Name": "Frame cap just under your refresh rate",
+    "Level": "Moderate",
+    "Rec": false,
+    "Section": "Advanced",
+    "Desc": "Caps every game a few frames under your monitor's refresh rate (138 FPS on 144 Hz, 224 on 240 Hz), the rule NVIDIA Reflex uses. With G-SYNC or FreeSync this keeps games inside the variable refresh range, so V-Sync never adds its delay, and when the graphics card is the limit frames stop queuing up: less input delay and steadier frame times, with lower average FPS by design. Without G-SYNC or FreeSync there's little to gain; leave it off if you prefer uncapped FPS. A game's own NVIDIA profile or in-game cap still wins. Undo puts back the cap you had before, or no cap.",
+    "Info": [
+      "NVIDIA global profile: Max Frame Rate (Frame Rate Limiter V3, 0x10835002) = refresh - refresh^2 / 3600   (Undo: your previous value, else the driver default: no cap)",
+      "After you change monitor or refresh rate it shows as not applied: apply it again for the new cap."
+    ],
+    "Missing": "Couldn't read the NVIDIA driver settings on this PC. Reinstalling the NVIDIA driver usually fixes this.",
+    "Available": {
+      "$ps": "Test-NvidiaDriver"
+    },
+    "Detect": {
+      "$ps": "Test-NvSetting (Get-NvFpsCapEntry)"
+    },
+    "Apply": {
+      "$ps": "Set-NvFpsCap"
+    },
+    "Revert": {
+      "$ps": "Restore-NvFpsCap"
+    }
+  },
+  {
+    "Id": "auto-hdr-off",
+    "Cat": "System",
+    "Name": "Auto HDR off",
+    "Level": "Safe",
+    "Rec": false,
+    "Desc": "Windows 11 stops converting older DirectX 11 and 12 games to HDR. Auto HDR costs a little GPU time and can make some games look washed out or too bright. Real HDR games and the HDR desktop are not affected. This is the opposite of the free Auto HDR switch: use one or the other. Undo puts back exactly what was there.",
+    "Info": [
+      "HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences\\DirectXUserGlobalSettings: AutoHDREnable=0; (other settings in the same value are kept)",
+      "Undo: the AutoHDREnable value you had before, or none. Only shown on Windows 11 with an HDR-capable display."
+    ],
+    "Missing": "Auto HDR needs Windows 11 and an HDR-capable display.",
+    "Available": {
+      "$ps": "Test-AutoHdrOffAvailable"
+    },
+    "Detect": {
+      "$ps": "(Get-DxTokenValue 'AutoHDREnable') -eq '0'"
+    },
+    "Apply": {
+      "$ps": "Set-AutoHdrOff"
+    },
+    "Revert": {
+      "$ps": "Restore-AutoHdr"
+    }
+  },
+  {
+    "Id": "maintenance-off",
+    "Cat": "System",
+    "Name": "Automatic maintenance off",
+    "Level": "Moderate",
+    "Rec": false,
+    "Desc": "Windows stops running its automatic maintenance on its own, so disk and cleanup work can't start in the background when the PC looks idle. Trade-off: SSD TRIM and hard drive defrag (Optimize Drives), disk cleanup and other upkeep then only run when you start them yourself. Run Optimize Drives, or Control Panel > Security and Maintenance > Start maintenance, every week or two. Windows Update keeps working.",
+    "Info": "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Schedule\\Maintenance\\MaintenanceDisabled = 1   (Undo: your previous value, or deleted if there was none)",
+    "Reg": [
+      {
+        "P": "HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Schedule\\Maintenance",
+        "N": "MaintenanceDisabled",
+        "T": "DWord",
+        "On": 1,
+        "Off": null
+      }
+    ]
+  }
+]

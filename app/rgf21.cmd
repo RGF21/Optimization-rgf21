@@ -12,6 +12,11 @@ exit /b
 #>
 param([string]$SelfPath)
 <#
+  RGF21 - free and open-source (GPL-3.0) Windows tuning app for gaming PCs.
+  Source, releases and issues: https://github.com/RGF21/rgf21
+  This program comes with ABSOLUTELY NO WARRANTY; use it at your own risk. It is free software,
+  and you are welcome to redistribute it under the terms of the GNU GPL version 3 (see LICENSE).
+
   RGF21 (formerly cali tweaks) - a Windows tuning app for gaming PCs. Privacy, ads, gaming,
   NVIDIA, Fortnite, responsiveness, system, power, network, input, Discord,
   services and startup tweaks you switch on and off, plus health checks, an
@@ -25,70 +30,36 @@ param([string]$SelfPath)
   nothing else and works on Windows 10 and 11. The first lines are a tiny
   launcher; everything after them is PowerShell.
 #>
-$AppVersion = '4.5.1'
+$AppVersion = '5.0.0'
 
-# Discord sign-in: the app only opens after you connect a Discord account.
-# Make an application at https://discord.com/developers/applications, add
-# http://127.0.0.1:53682/callback under OAuth2 > Redirects, and paste its Client ID here.
-$DiscordClientId = '1565257415354744832'
-$DiscordPort     = 53682
-$DiscordRedirect = "http://127.0.0.1:$DiscordPort/callback"
+# 5.0.0: RGF21 is free and open source (GPL-3.0). Every tweak, page and tool is inside this file:
+# no account, no sign-in, no Premium, no payments, no hardware lock and no server. The packs that
+# used to be downloaded (free and Premium) are bundled by build/build.py (see Get-LocalFreePack).
+$ProjectUrl     = 'https://github.com/RGF21/rgf21'
+$ProjectIssues  = 'https://github.com/RGF21/rgf21/issues'
+$ProjectReleases = 'https://github.com/RGF21/rgf21/releases'
+# Old names, kept empty so the remaining code paths stay inert (nothing is ever sent anywhere).
+$DiscordClientId = ''
+$PremiumApiUrl  = ''
+$PremiumPackUrl = ''
+$FreePackUrl    = ''
+$PremiumUndoUrl = ''
+$PremiumTokenPublicKey = ''
+$HwidSalt       = 'cali-tweaks|hwid|v1'   # only used locally (undo bookkeeping); never sent
+$DiscordInviteUrl = ''
+$PremiumBuyUrl  = $ProjectUrl
+$PremiumPriceText = 'free'
+$PremiumRecheckHours = 3
+$PremiumTeaser  = @{}
+$PremiumGraceHours = 24
+$PremiumReconfirmMinutes = 10
+$LicenseRequireMachine = $false
+$StoreUrl = ''
+$LicensePublicKey = ''
 
-# Premium via Discord: buyers type /premium in our Discord server, the "RGF21" bot sends
-# them a Stripe checkout ($10 / month) and records the paid time in ITS database (and gives the
-# Premium role in the server). The app asks the bot (POST $PremiumApiUrl with the user's own Discord
-# token + this PC's hashed hardware id) at every launch and every $PremiumRecheckHours hours, in the
-# background. HARDWARE LOCK: the bot links Premium to the first PC that checks and refuses any other
-# PC (hwid_mismatch) until the user runs /resetpc in Discord (once every 30 days). The bot answers
-# with a token signed by its private key; the app holds only the PUBLIC key below, so the token can
-# be checked but not forged. If the bot can't be reached, a signed token issued in the last
-# $PremiumGraceHours hours (for this PC and this Discord account) still counts.
-# 4.1: the Premium tweaks, actions and pages are NOT in this file. After the bot confirms Premium,
-# the app downloads them from POST $PremiumPackUrl (signed token + this PC's hashed id; the bot checks
-# its database again and encrypts the answer for this one request) and keeps them in memory only.
-# Offline, the last signed token (max $PremiumGraceHours old) only shows your Premium status - the
-# Premium tweaks need the internet. License keys no longer unlock Premium.
-$PremiumApiUrl         = 'https://bot.rgf21.com/api/premium/verify'
-$PremiumTokenPublicKey = '<RSAKeyValue><Modulus>ti9jxuZ6+o2PrNnzQwxtvV7iHxuqhhCV2ffhSEyKkFISVaDed2uf7yf3wajMNL1mzPmx0dJ6KsbCo9RvxvzDvwQEuU5/n11ADY8nSvxdfTs30u/P9PJ7wtof2KJW+mgo4s75jYNyDh2Dh7s9y7vIRbsE11BF8J0AGVg8RxRxb2WvnLc3+0R8WDC6ndrXRhZee0+sOh0I+/E3/jK+aRd8a7C4uWggcm0nY0s5CDB5Ldjg8am8KYfptzW4h9VD299IrtR11NmjGE9Qgy91iAnWrdI1qnVxtFDq2vPqrBWkX76UW4mmWOBzh/xRvgevmPXL43om2f6A/gMRwFEvAboUMw==</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>'
-$HwidSalt              = 'cali-tweaks|hwid|v1'   # never change it: every PC id (and every link) would change
-$PremiumGuildId      = '1565275272763277323'   # the RGF21 Discord server (guild) ID (info only)
-$PremiumRoleId       = '1572213500095234259'   # the Premium role the RGF21 bot gives (info only)
-$DiscordInviteUrl    = 'https://discord.gg/XA2y2KDSkg'   # permanent invite to the RGF21 server
-$PremiumBuyUrl       = 'https://rgf21.com/#pricing'   # the Buy Premium button opens the website (Discord login + Stripe checkout)
-$PremiumPriceText    = '$10 / month'
-$PremiumRecheckHours = 3    # live re-check while the app is open
-# Names shown on locked Premium pages (names only - the tweaks come from the server).
-$PremiumTeaser = @{
-    'AMD' = @('Flip queue size: 1 frame', 'ULPS off (card never powers down)', 'Core clock deep sleep off', 'DMA power gating off', 'Memory stutter mode off', 'AMD telemetry and update tasks off', 'Radeon Software doesn''t start with Windows', 'AMD Crash Defender off', 'AMD External Events Utility off', 'AMD HD Audio off')
-    'Discord' = @('Discord hardware acceleration off', 'Discord runs at below-normal priority')
-    'Fortnite' = @('Fortnite: Competitive (max FPS) profile', 'ROB RUN: best-performance Windows profile', 'Play button for each installed game', 'V-Sync off', 'Dynamic resolution off', 'Mouse acceleration off', 'Energy saving off', 'Lumen, Nanite and anti-aliasing off', 'Motion blur off', 'Grass off', 'FPS counter on', 'Lobby videos off', '3D headphones', 'Lock the settings file')
-    'Interrupts' = @('Graphics card interrupts on their own core', 'Graphics card on MSI interrupts', 'Mouse and keyboard USB on their own core', 'USB controllers and hubs never sleep', 'Network card on MSI interrupts', 'Interrupt moderation off')
-    'Input' = @('Mouse acceleration off', 'Mouse Keys shortcut off', 'Keyboard and mouse never sleep', 'Fastest key repeat', 'Alt+Shift language switching off')
-    'NVIDIA' = @('Low latency mode: On', 'Power management: prefer maximum performance', 'Preferred refresh rate: highest available', 'Vertical sync: force off', 'Maximum performance everywhere', 'Texture filtering: high performance', 'DLSS: newest model in every game', 'Shader cache: unlimited', 'OpenGL games: 1 frame queued', 'Threaded optimization: On', 'Vulkan and OpenGL present through DirectX', 'NVIDIA telemetry off', 'Ansel off', 'NVIDIA telemetry and update tasks off', 'NVIDIA Control Panel off the desktop menu', 'NVIDIA HD Audio off', 'Remove risky NVIDIA driver registry tweaks', 'NVIDIA App off (stays installed)', 'NVIDIA network service off', 'NVIDIA GameStream service off', 'NVIDIA tray icon off')
-    'Network' = @('Match packet size (MTU) to your line', 'Network card: all power saving off', 'Network card: strip to gaming essentials', 'Network card never sleeps', 'Nagle and delayed ACK off', 'No network throttling', 'Network data usage monitor off', 'Game traffic priority (QoS)', 'No uploading updates to other PCs', 'Cap background update downloads', 'LLMNR off')
-    'Power' = @('Use the RGF21 Ultimate Performance plan', 'No CPU power throttling', 'USB selective suspend off', 'USB 3 link power saving off', 'PCIe link power saving off', 'Fast Startup off', 'Hibernation off')
-    'Responsiveness' = @('Instant menus', 'Window and taskbar animations off', 'Transparency effects off', 'No startup app delay', 'Store apps can''t run in the background', 'Edge doesn''t run in the background')
-    'Services' = @('Downloaded Maps Manager', 'Retail demo', 'Error reporting', 'Phone service', 'Parental controls', 'NFC payments and Wallet', 'Distributed link tracking', 'Developer diagnostics', 'Event forwarding and performance logs', 'Windows Insider', 'Media sharing', 'AllJoyn router', 'Smart cards', 'Domain sign-in', 'Offline files', 'Sensors', 'Mobile hotspot', 'Remote management (WinRM)', 'Rarely used network services', 'Embedded mode', 'Hyper-V services', 'Bluetooth', 'Dynamic Lock', 'Camera frame server', 'Scanners and cameras (WIA)', 'Remote Desktop host', 'Printing', 'AutoPlay', 'Location', 'Windows Hello face and fingerprint', 'Network discovery', 'Internet connection sharing', 'Distributed transactions', 'Diagnostic policy', 'Program compatibility assistant', 'Secondary logon', 'SysMain (Superfetch)', 'Windows Search indexing', 'Xbox services')
-    'System' = @('Windows Update leaves your drivers alone', 'No surprise update restarts', 'Windows Update off completely', 'UAC prompts off', 'CPU temperature sensor', 'Memory compression off', 'No last-access timestamps', 'No short 8.3 file names', 'Defender scans use at most 20% CPU', 'Memory integrity off')
-}
-$PremiumGraceHours   = 24   # offline: show Premium status from the last signed token this long
-$PremiumPackUrl      = 'https://bot.rgf21.com/api/premium/pack'   # Premium tweaks (memory only, never saved)
-$FreePackUrl         = 'https://bot.rgf21.com/api/free/pack'      # free tweaks and tools (memory only, after sign-in)
-$PremiumUndoUrl      = 'https://bot.rgf21.com/api/premium/undo'   # undo list for Premium tweaks (no Premium needed)
-$PremiumReconfirmMinutes = 10   # applying a Premium tweak re-checks with the bot if the last check is older
-
-# Privacy: the app never sends your PC specs, location or Windows user anywhere. For Premium it sends
-# only your Discord sign-in token and a one-way hash of this PC's ids (not the ids) to $PremiumApiUrl.
-# Automatic bug reports (Settings, on by default): when something fails, a short redacted report (app
-# version, Windows build, the error, the last 40 log lines) goes to $BugReportUrl - see Send-BugReport.
-
-# Premium: without it only the basic pages open; a license key unlocks every page. Keys are signed
-# offline with a private key (build\tools\cali-license.ps1); the app holds only the matching PUBLIC
-# key below, so a key can be verified but never forged, with no server and no phone-home. Keys can
-# be perpetual or dated. Where buyers get a key - set your own store/contact link:
-$LicenseRequireMachine = $true   # only accept keys locked to a PC (made with the buyer's PC ID); $false also accepts unlocked keys
-$StoreUrl = ''   # e.g. 'https://your-store-link' - empty just tells buyers to contact the seller
-$LicensePublicKey = '<RSAKeyValue><Modulus>z3F1TWyiixPJnOl2ASy1PnuHtp060MuN11RD/2hjrc1UMF2MTlwNSwtO12JF3RO6b+Rl6dy5Lf4tr2Aqblu6OOkI7mtc0SOSO2y3L4U05wOnAz9pjGnoWKhZq/Hq8boWhWCTA5N7R5N0lWtMIUaaNontekgzLamq65zESYo2bd03PQtmq0j7nAyDBHTTUOyzbrXfAC3UXcbF2/qSEFjpTpWgGmMQkfvW0odkgmqGD6SBoQF7cid4NDWO2fEEMDq0MZc50ax/vWxgr6EEx3xX7L1pd7p9grSzz8N14Iii/qN2++beX+XxYEj3IfYyIoSNkDb6w9fByGHMd/H7AnPHNQ==</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>'
+# Privacy: RGF21 sends nothing about you or your PC anywhere. The only downloads are the ones you
+# start (game runtimes, drivers, tools) and the optional window background / wallpaper pictures from
+# the project's GitHub repository.
 
 # --- Admin ---------------------------------------------------------------------------
 # Not elevated yet: start this same file again as administrator, then quit.
@@ -1607,10 +1578,10 @@ try { [void][Cali.Dwm]::SetCurrentProcessExplicitAppUserModelID('CaliTweaks.App'
 # The app logo (crimson C with a white bolt, transparent background), embedded so the window still has its branding offline:
 #   $LogoB64    - 192 px PNG, decoded at the exact pixel size each Image shows it (New-LogoImage)
 #   $LogoIcoB64 - multi-size .ico (16/24/32/48/64 px) for the window and taskbar icon
-# The window background ($BgUrl / $BgSha256) is downloaded once from rgf21.com, hash-checked, and cached.
+# The window background ($BgUrl / $BgSha256) is downloaded once from the GitHub repo, hash-checked, and cached (offline: plain background).
 $LogoB64 = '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'
 $LogoIcoB64 = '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g/8OChT/DQoV/w0KEP8NCg7/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCg3/DQoR/w0KDP8OCTz/DgC+/w4Aw/8NAbL/CgGb/xUKjf8aDaT/GxGZ/xMOM/8QCH//DAC8/wwCmv8OCyL/DgoZ/w0KE/8NCg//DQoN/w0KDP8NCgz/DQoM/w0KDP8NCg7/DQoR/w4KGP8PCxn/EAlH/w8Br/8TBM3/HBaU/wIAdP8UDkH/FQ47/xYPQP8SCnL/DgDL/w8CuP8QCzP/Dwsd/w4KGP8NChH/DQoO/w0KDP8NCgz/DQoM/w0KDf8NCg//DQoT/w4KG/8PCyf/Eg0m/xUPNv8JAZL/YFfI/0M+sv8AALD/FQ5x/xUPRf8VDmT/EQHQ/xEB0f8RC0j/EAsg/w4KHP8NChT/DQoP/w0KDf8NCgz/DQoM/w0KDf8NChD/DQoW/w8KIP8RDCn/DghQ/wwHY/8OCkX/HBVx/8nI3f9HRLT/AgDO/xoSbf8OCk7/FAXG/xYF5/8TC1//EAwj/w8KIf8NChb/DQoQ/w0KDf8NCgz/DQoM/w0KDv8NChH/DgoY/w8LJv8RDSX/EgeF/xEA7v8TCZH/AABe/z83s//19e3/REG1/wAAdf8YDLP/GAjg/xwM8P8WDXn/EAwk/w8LJf8OChj/DQoR/w0KDv8NCgz/DQoM/w0KDv8NChL/DgoX/xAMIf8SDS3/EwxL/xYIwP8QAef/MSbG/2Bepv/V1OT//////2Rfkv8RB3b/IhPf/ycY//8dFJ3/EAsk/xALJ/8OChn/DQoS/w0KDv8NCgz/DQoM/w0KDv8NChD/Dgoi/wwIOv8MCDn/FA07/xEMSP8PCXr/Hhd5/7W0vf//////2djj/8bG0v9BPHD/DQhV/yEZhP8ZEmD/EQst/w8LJf8OChn/DQoS/w0KDv8NCgz/DQoM/w0KD/8NCg3/Dgop/wwCpf8HAXf/EAtA/w0FfP8XCb//DAZx/wAAgP+Xk9v/zczb/wAAcv8RC5b/CQKF/xIMQP8SDDb/EQwx/w8LIv8OChj/DQoR/w0KDv8NCgz/DQoM/w0KDv8NChD/DgsU/xADp/8LAaf/CwhB/xUE5P8aDqL/EgmG/w4Dwv8CAI7/jYfK/3NxsP8BAIr/EgTR/xMNVv8TDi3/EQsr/w8LIP8NChb/DQoQ/w0KDf8NCgz/DQoM/w0KDf8NChD/DgsN/w0Fc/8KAKH/DgGl/xUD4v8QDE3/EQh+/w4BxP8TDlP/BQCS/0xCy/8fGIL/DgDX/w4Hb/8MB07/Dgkr/w4KGf8NChT/DQoP/w0KDf8NCgz/DQoM/w0KDP8NChD/DQsG/w8Haf8NAq//Ewa1/xgIz/8XCcj/EQmG/w8Ayv8TC4z/GAjX/xUD6P8ZEJP/EgHM/xUE2/8gEfj/GBGC/w0JDP8NChT/DQoO/w0KDP8NCgz/DQoM/w0KDP8NChD/DQsC/xAHV/8SAN7/CAc+/w8LMP8hEPL/Fw2l/xEA0f8PB3X/Dws+/xINUf8UDkr/FgbV/xMHp/8QDET/EAtE/wwJC/8NChD/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCg//DAoE/xAKPv8YBPD/FAe8/xcNsv8pGv//HRWn/xIBv/8UBNX/FQqv/xgOwP8QDF7/GQvA/xwM6P8ZEKr/HBO5/xAMRv8MCQX/DQoO/w0KDP8NCgz/DQoM/w0KDP8NCg3/DAoI/xAMIv8YDKH/HhC3/yMXxP8mHLb/FRA3/w8JQv8aDLr/IBLG/yca0/8eF5T/GRF9/yMWyv8nHMv/KyDQ/yEanf8NCg//DQoL/w0KDf8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KC/8MCgL/DAsC/w0LBf8MCgj/DAkR/w4KE/8OCw7/DgsP/w0KDf8OCxP/DgsP/w0LB/8MCgT/DAkC/w0KCf8NCg7/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCg//DQoP/w0KEP8NChH/DQoR/w0KE/8NChT/DQoT/w0KE/8NChH/DQoQ/w0KEP8NCg//DQoO/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCg3/DQoN/w0KDv8NCg7/DQoO/w0KDv8NCg3/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKAAAACAAAABAAAAAAQAgAAAAAACAEAAAAAAAAAAAAAAAAAAAAAAAAA0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCg3/DQoN/w0KDv8NCg7/DQoO/w0KD/8NCg//DQoP/w0KD/8NCg//DQoO/w0KDf8NCg3/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCg7/DQoO/w0KD/8NChD/DQoQ/w0KEf8NChL/DQoT/w0KE/8NChP/DQoS/w0KEv8NChH/DQoQ/w0KEP8NCg7/DQoN/w0KDf8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KB/8OCwv/DgsM/w4LDv8OCxD/DgsT/w4LFf8PCxf/DwsX/w4KF/8OChj/DgoV/w4LE/8OCxH/DQoM/w0KDv8NCg//DQoN/w0KDf8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NChH/DAgt/woHJv8KByr/Cgcq/woHKf8KByn/Cgco/woHJf8KByr/Dgon/w8LHf8OCiP/Cgcm/woHJP8LBzH/DQoa/w0KD/8NCg//DQoO/w0KDf8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCg3/DQoN/w4LD/8NBYz/BwCM/wUAcf8HAHv/CAGE/wkBh/8KAYj/DAOJ/wsEjv8LBlP/EQwe/w4JOf8HAXT/CQGE/woAnv8MCDj/DQoO/w0KE/8NCg//DQoN/w0KDf8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDf8NChH/DQsG/w4HdP8NAL7/DAKp/wsBnP8MAKb/DgDA/xAA0/8SAOD/GAXw/xAHof8QCy7/EQw4/w0Epf8NAKX/DACr/wwHTv8OCxD/DQoW/w0KEf8NCg//DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCg3/DQoO/w0KE/8NCwr/DwlY/w0Ayf8OALn/DgG6/wwCsP8OBZ//Ewig/xYIsP8ZC77/HhLF/xQOVP8SDDL/DgaY/wwAr/8MALj/DQZo/w8LFf8OChv/DQoU/w0KEf8NCg7/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KDv8NChD/DQoT/w4KGP8PCx3/Dwdr/w8Bwf8OAMj/EQK+/wcAlf8JBGj/Ew4//xcQP/8XEET/FQ5I/xQOOv8QCIr/DQDA/w4Axf8OBYP/Dwwb/w4KIP8OChj/DQoT/w0KEP8NCg7/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCg3/DQoO/w0KEf8NChb/Dgoc/w8LIv8QDB//EQpN/xAEsP8OA87/SUOh/wsFo/8IAZ//DglY/xMMRv8WD03/FQ5B/xILef8PAcv/EADR/xAFnv8QDCT/Dwsk/w4KHP8NChb/DQoR/w0KD/8NCg3/DQoM/w0KDP8NCgz/DQoM/w0KDv8NChD/DQoT/w4KGf8PCx//EAso/xIMMv8UDjH/FxE+/wkEkf9EOND/mpm3/wMBpv8QBcr/EAl7/xIMT/8YEEr/FQ5q/xECz/8SANn/EgW3/xEML/8QCyj/Dwsg/w4KGP8NChP/DQoQ/w0KDv8NCgz/DQoM/w0KDP8NCg3/DQoO/w0KEf8NChX/Dgob/w8LI/8RDCv/Dwo9/wsHS/8LB0r/GBFI/wIAav+intn/s7PE/wIAn/8VBuv/GQ+Q/xIMRv8PDEv/FAXH/xQC4f8VCM3/Egw+/xEMKv8PCyT/Dgob/w0KFf8NChH/DQoO/w0KDf8NCgz/DQoM/w0KDf8NCg7/DQoR/w0KFv8OCh3/Dwso/xENJv8RCW7/DgHD/xAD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Fv8OChj/DQoU/wwJC/8MCQv/DAkK/wsICP8LCAj/DAkM/wsJAv8LCAH/CwgA/wsIAP8KCAD/CwgA/w0KDf8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KD/8NChD/DQoQ/w0KEv8NChL/DQoR/w0KEf8NChP/DQoV/w0KFf8NChX/DQoV/w0KE/8NChH/DQoS/w0KEf8OChD/DgoQ/w4KD/8NCg7/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCg3/DQoN/w0KDf8NCg7/DQoP/w0KD/8NCg//DQoP/w0KD/8NCg7/DQoO/w0KDf8NCg3/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACgAAAAwAAAAYAAAAAEAIAAAAAAAgCUAAAAAAAAAAAAAAAAAAAAAAAANCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDv8NCg7/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDf8NCg3/DQoN/w0KDf8NCg7/DQoO/w0KDv8NCg7/DQoP/w0KD/8NCg//DQoP/w0KDv8NCg7/DQoO/w0KDv8NCg3/DQoN/w0KDf8NCg3/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCg3/DQoN/w0KDf8NCg3/DQoO/w0KD/8NCg//DQoQ/w0KEP8NChD/DQoR/w0KEf8NChH/DQoR/w0KEP8NChD/DQoQ/w0KD/8NCg//DQoO/w0KDf8NCg3/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDf8NCg3/DQoO/w0KDv8NCg//DQoQ/w0KEP8NChH/DQoS/w0KEv8NChP/DQoT/w0KFP8NChT/DQoT/w0KE/8NChL/DQoS/w0KEf8NChD/DQoQ/w0KD/8NCg7/DQoN/w0KDf8NCg3/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoO/w0KD/8NCg//DQoQ/w0KEf8NChL/DQoT/w0KFP8NChX/DQoW/w0KF/8NChf/DQoX/w4KGP8OChj/DgoX/w4KF/8NChb/DQoV/w0KFP8NChT/DQoT/w0KEv8NChD/DQoP/w0KDv8NCg3/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDf8NCg7/DQoI/w4LCP8OCwv/DgsL/w4LDf8OCw7/DgsQ/w4LEv8PCxT/DwsV/w8LF/8PCxj/DwsZ/w8LGf8OChn/Dgoc/w4KG/8OChr/DwsW/w8LFf8OCxT/DgsR/w0LDP8NCg//DQoR/w0KD/8NCg7/DQoN/w0KDf8NCg3/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KDv8NCgn/Dgor/wkGPP8IBTL/CQU5/wkFOP8IBTn/CQU5/wkFOP8JBTj/CQU3/wkFNv8JBTX/CQUz/wkFOv8OCjH/Dwse/w8LIP8PCyD/Cgcy/wgFMf8IBSz/CQYv/woGQ/8MCSP/DQoQ/w0KEv8NChD/DQoP/w0KDf8NCg3/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KEP8NCgX/DwtE/wsCrv8GAXb/BABk/wUAa/8FAG7/BgFt/wYBbv8GAW7/BgFs/wcBa/8HAmn/CANm/wYBcf8JA2b/EAwj/xALJ/8QCyb/CQRa/wUBXP8IAnT/CgCL/wkAo/8MB0L/DgsN/w0KFf8NChH/DQoQ/w0KDv8NCg3/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCg3/DQoN/w0KD/8NCgz/Dwwi/w4Dqf8NALP/CwKg/wgCi/8KAZH/DAGj/w0Brv8OAbj/EAHB/xICyf8UAtD/FgXb/xcKzP8IA3//Dwo5/xEMLP8QDCP/DQh0/wwCqv8NAJ//DQCc/wwApv8MBlX/DgsQ/w0KGP8NChP/DQoR/w0KEP8NCg//DQoN/w0KDf8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDf8NCg3/DQoO/w0KEP8NChH/DgwV/w4Flv8MALP/DQC2/wwBtP8KAp3/CwCU/wwApP8MALL/DQC6/w8Axf8QAM//EQDV/xgG5/8VCcj/CwdT/xMNMP8SDCr/Dwpo/wwCtP8MAJ//DACf/wwAr/8MBWz/DwsU/w4KG/8OChb/DQoT/w0KEf8NChD/DQoO/w0KDf8NCg3/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KDf8NCg7/DQoP/w0KEf8NChX/DgsM/xAHiv8NAMX/DQGv/w0Auf8OAcL/DQO0/wwDo/8NA6z/EAO+/xIDyf8TAtP/FgXb/xkI4v8gEPj/GRCs/xIMN/8TDDP/EAtY/w0Etf8MAKv/DACo/wwAuP8LBIL/Dwsa/w4KHv8OChn/DQoW/w0KE/8NChH/DQoP/w0KDv8NCg3/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KDf8NCg//DQoQ/w0KEv8NChf/DgoS/xAKRv8OArT/DgDI/w4Auf8OALr/DgDE/w8Dxf8QCZT/DQpm/xQOX/8aEmH/GRJk/xkSZv8bE2n/GxRq/xQNQ/8UDTv/EgxK/w4FsP8MALb/DQGx/w0Av/8MA5n/Dwsj/w8LIf8OCh3/DgoY/w0KFf8NChL/DQoQ/w0KD/8NCg3/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCg3/DQoN/w0KDv8NChD/DQoS/w0KFP8OChf/Dgod/w8LGP8PCzD/DgSS/w8Azv8PAMT/DgC+/xECuf8HAKX/BgCZ/wgDY/8KBkL/FA1A/xUOQP8TDT//Ew0+/xUORf8UDkP/Ew1D/xAIpv8OAML/DQG5/w8Axf8OA67/Dwsu/w8LJP8PCyD/Dgob/w4KF/8NChT/DQoS/w0KEP8NCg7/DQoN/w0KDf8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCg3/DQoN/w0KD/8NChD/DQoT/w0KFv8OChr/Dgse/w8LJf8QCyX/EAwm/xAIbP8QAcX/EADS/w0EvP9NSJH/DQmS/wkCvv8NBpb/BwRZ/xAKTf8YEE7/Fg9N/xUOSv8VDkn/FA5B/xEKlf8PAMv/DwDC/xAAzP8PAsL/EAs9/xALJf8PCyT/Dgse/w4KGv8OChb/DQoT/w0KEf8NCg//DQoN/w0KDf8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCg3/DQoO/w0KEP8NChL/DQoU/w4KGP8OChz/Dwsh/xALJv8QCy3/EQw0/xINLv8SDE7/Ewes/wYA2f8+NML/oaCv/wUEg/8MAsv/FAe//wkFcv8KBk3/FQ5P/xcPTv8WDk7/FQ5D/xIMgP8RAdL/EADJ/xEA0P8RAtL/EApO/xEMJ/8QCyj/Dwsh/w4KHf8OChj/DQoV/w0KEv8NChD/DQoO/w0KDf8NCg3/DQoM/w0KDP8NCgz/DQoM/w0KDf8NCg3/DQoP/w0KEP8NChP/DgoW/w4KGv8PCx//Dwsk/xALKv8RDDD/Ew02/xQNPv8VDjz/FQ9B/xgOjP8AAMb/nJbc/7u6xv8DA3n/CwDL/xoI3v8RCZ3/CAVa/xQNUv8XEFH/Fw9J/xINbP8SA9L/EQDQ/xIA0/8TA97/EApi/xIMKP8QCyz/Dwsk/w8LH/8OChr/DgoW/w0KE/8NChD/DQoP/w0KDf8NCg3/DQoM/w0KDP8NCgz/DQoM/w0KDf8NCg7/DQoP/w0KEf8NChP/DgoX/w4KHP8PCyH/EAsn/xEMLf8RCzP/DQg8/w4JPv8OCUH/EQtI/xcQQv8SDGn/Fw2j//Hx+f+1s8j/BwZ7/wkAxf8cCO3/GQ3M/xQNZ/8WDk7/FA5N/xQPXf8UBcz/EgDY/xMC1v8WBuf/Egp6/xIMKf8RDC//EAsn/w8LIf8OChz/DgoY/w0KFP8NChH/DQoP/w0KDv8NCg3/DQoM/w0KDP8NCgz/DQoM/w0KDf8NCg7/DQoP/w0KEv8NChX/DgoZ/w4KHf8PCyP/EAsq/xIMLP8QCkX/CAJ5/wgCdf8IA3X/CARw/xYOVv8cFUn/CgJn/2Ncwv//////trXK/w0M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Ff8NChL/DQoQ/w0KDv8NCg3/DQoM/w0KDP8NCgz/DQoM/w0KDf8NCg7/DQoP/w0KEf8NChX/DwsQ/xAIff8MALj/DwHB/wgCjv8HBSf/EApz/xMB3P8VAuL/Gg7D/xUPSf8WD2//DQG6/wwAtf8OBa//GBB9/x0Ufv8IAIT/XlnB//f37f8tKpP/BgJg/xMGt/8OAML/EAHS/xEKcP8VDjj/Ew06/xMNMv8RDC3/EAsn/w8LIf8OChz/DgoY/w0KFP8NChH/DQoP/w0KDv8NCg3/DQoM/w0KDP8NCgz/DQoM/w0KDf8NCg3/DQoP/w0KEP8NChX/DgsN/w4JXf8LAKz/DgDA/woCj/8EBSr/EQa2/xIA3v8XB9j/FA9s/xUNQP8YEVz/DwS2/w0Avv8LA7f/EQxY/xQNP/8ZFE//AADA/1JJzf+dnLr/DgxW/xMIr/8PAMv/EQDa/w8IfP8PCi//Dgk6/w4KNP8QCyr/Dwsk/w8LH/8OChr/DgoW/w0KE/8NChD/DQoP/w0KDf8NCg3/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCg3/DQoO/w0KEP8NChP/DQoN/w4KPf8JA4b/CwCg/w0Bu/8QA7L/EwHR/xQA2/8ZCsj/Cwha/wYERv8VDkr/Egat/w4Axf8NAsX/Dwto/wwHW/8HBGP/GgvD/wQA3/86LtD/NTBj/w8ElP8SANX/EgDb/w4Fkv8GA1D/CARn/wgEcP8NCEL/Dwwc/w4KHv8OChj/DQoU/w0KEf8NChD/DQoO/w0KDf8NCg3/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCg3/DQoN/w0KD/8NChL/DQoM/xALNP8OArT/CgR//wsCmf8RANr/EgDg/xQB5f8XBOn/Gwva/xAJkf8JB0v/Ewib/w8Ay/8QAdP/Dgpu/xoOmv8UAef/FQPa/xgG3v8TAfH/EAmB/xYOd/8TAd3/EQDT/xQC2f8YB9v/HQze/yIT7v8TDJH/DAkU/w4KHP8NChb/DQoT/w0KEf8NCg//DQoN/w0KDf8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCg3/DQoN/w0KDv8NChD/DQoP/w8MHv8QA7T/EAHQ/w4Gi/8OCIr/GQ6q/xgMp/8WB8//Ggjr/yEO+v8VDpj/EQiB/xAA1f8RANv/DQeD/xgQdv8WBOr/Fwbh/xoK6P8gD/r/GxC//xYQYf8UA9n/EgDY/xQC3f8XBe3/HAv2/yMS//8mGf//Eg5V/w0JDv8NChb/DQoS/w0KEP8NCg7/DQoN/w0KDf8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KDv8NCg//DQoQ/w4MEf8RBZ//EADV/xMD2f8IBXH/EA0j/xIOFv8XEV//Hg3s/yAO8/8ZD7z/EAlv/xEA1v8SAN3/Dgah/xMOQv8XDlz/Fw9d/xwVZ/8dFWn/GhNg/xYQT/8WB8//EwHf/xUF3P8YEIj/HBRx/x0Vcv8gGH3/GRRT/wwJEP8NChT/DQoQ/w0KD/8NCg3/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KDf8NCg7/DQoR/w0LB/8SB43/EgDY/xYD3P8IBHz/BAMl/wcFKf8QDEH/IRLh/yIS+P8eE9D/EApj/xMBz/8TAN//EAW0/wgHMv8LBzf/CgY5/woFN/8JBTr/Dgk1/xQPNP8YC8H/FgPm/xkI5/8KB07/BgUT/wcEIP8FAxz/CQUe/w4LE/8NChH/DQoP/w0KDv8NCg3/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDf8NCg3/DQoR/w0LA/8TCXX/EwDe/xcD4v8QCJD/CAVY/wkGaP8PCm//JBbl/yUW+P8iGOj/EQxm/xUEyf8SAN7/FATP/wsGcP8LB3P/DAd4/wwHeP8LB3z/CARm/xINJP8ZDqf/FwTt/x0L7v8SC5T/Cgdo/wwIeP8NCXb/Cwd8/woHKP8OCwr/DQoQ/w0KDf8NCg3/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCg3/DQoQ/wwKAv8TDFz/FwTj/xcF2/8bCeX/Hw3p/yIS6/8kFvH/Jxj0/ygb9/8rIP7/Ew9N/xMFoP8UAe7/FQLf/xsI6v8eDe7/IhHx/yYW8v8qHPj/Fw+u/wkGIv8aEYX/Gwnz/x0M5v8jEvD/Jxjz/yoc8/8tH/T/LiLy/xQPj/8JBwj/DQoL/w0KDv8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoQ/wwJAv8UD0f/HQ34/x0L9f8fDfr/IhH9/yQT//8nGP//Kx3//y8k//8jHIL/DwsZ/w8LKv8TCKL/GQb0/xoJ9f8dDPr/IBD//yQV//8oGv//LCD//xQQfv8YEWD/IhH//yIS/v8lFv//KRr//ysc//8tH///MCL//zIm//8aFY//DAkH/w0KDv8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KCv8QDBz/FQ1j/xQMZf8XEGv/Hhd3/x4Wev8gGX3/IxyH/x8ZaP8OChL/Dgoe/w8LHP8OCx3/GRFz/x4UiP8eFof/HxeL/yAZjf8iGo7/JB2T/x8ae/8UDzX/IBmK/x8Yif8hGoz/IhyM/yMci/8iHIv/IhyK/yMci/8iHI3/EA0h/w0JCP8NCg3/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDf8NCgv/DAkA/wwKAP8MCQD/CwkB/wsJAv8LCQT/CwgE/wsICv8OChn/DgoZ/w4KG/8OChv/DgoP/w0KDf8NCg3/DQoN/w0JDP8MCQv/DAgI/wwJC/8NChP/CwkE/wsJA/8LCQH/CwkA/wsIAP8LCAD/CwgA/woIAP8KCAD/DQoK/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCg3/DQoQ/w0KEf8NChH/DQoS/w0KE/8NChT/DQoV/w0KFf8NChT/DQoU/w0KFv8NChb/Dgoa/w4KGv8OChr/Dgoa/w4KGf8OChn/DgoY/w0KFv8NChP/DQoV/w0KFP8NChP/DQoS/w0KEv8OChH/DgoR/w4KEP8NCg//DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDf8NCg3/DQoO/w0KDv8NCg//DQoQ/w0KEP8NChH/DQoR/w0KEv8NChP/DQoT/w0KE/8NChP/DQoT/w0KE/8NChL/DQoS/w0KEf8NChD/DQoQ/w0KD/8NCg7/DQoN/w0KDf8NCg3/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCg3/DQoN/w0KDf8NCg3/DQoO/w0KD/8NCg//DQoP/w0KEP8NChD/DQoR/w0KEf8NChH/DQoR/w0KEP8NChD/DQoP/w0KD/8NCg//DQoO/w0KDf8NCg3/DQoN/w0KDf8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDf8NCg3/DQoN/w0KDf8NCg7/DQoO/w0KDv8NCg7/DQoP/w0KD/8NCg//DQoP/w0KDv8NCg7/DQoO/w0KDv8NCg3/DQoN/w0KDf8NCg3/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAoAAAAQAAAAIAAAAABACAAAAAAAABCAAAAAAAAAAAAAAAAAAAAAAAADQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDv8NCg7/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg7/DQoO/w0KDv8NCg7/DQoP/w0KD/8NCg7/DQoO/w0KD/8NCg//DQoO/w0KDv8NCg7/DQoO/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoO/w0KDv8NCg//DQoP/w0KD/8NCg//DQoQ/w0KEP8NChD/DQoQ/w0KEP8NChD/DQoQ/w0KEP8NCg//DQoP/w0KD/8NCg//DQoO/w0KDv8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg7/DQoO/w0KD/8NCg//DQoQ/w0KEP8NChH/DQoR/w0KEf8NChH/DQoR/w0KEv8NChL/DQoR/w0KEf8NChH/DQoR/w0KEf8NChD/DQoQ/w0KD/8NCg//DQoO/w0KDv8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KDf8NCg3/DQoN/w0KDv8NCg7/DQoP/w0KD/8NChD/DQoR/w0KEf8NChL/DQoS/w0KE/8NChP/DQoT/w0KFP8NChT/DQoU/w0KFP8NChT/DQoT/w0KE/8NChL/DQoS/w0KEf8NChH/DQoQ/w0KEP8NCg//DQoO/w0KDv8NCg3/DQoN/w0KDf8NCg3/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KDf8NCg3/DQoO/w0KDv8NCg//DQoQ/w0KEP8NChH/DQoS/w0KEv8NChP/DQoU/w0KFf8NChX/DgoW/w4KFv8OChb/DgoX/w4KF/8OChb/DgoW/w4KFv8NChX/DQoV/w0KFP8NChP/DQoS/w0KEv8NChH/DQoR/w0KEP8NCg//DQoO/w0KDv8NCg3/DQoN/w0KDf8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KDf8NCg//DQoP/w0KEP8NChD/DQoR/w0KEv8NChL/DQoT/w0KFP8NChX/DQoX/w4KGP8OChj/DgoZ/w4KGv8OChr/Dgoa/w4KG/8OChv/Dgoa/w4KGf8OChn/DgoY/w4KGP8OChj/DQoX/w0KFf8NChX/DQoU/w0KFP8NChL/DQoQ/w0KEP8NCg7/DQoO/w0KDf8NCg3/DQoN/w0KDf8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCg3/DQoN/w0KDf8NCg3/DQoG/w4KC/8OCwz/DgsM/w4LDv8OCw//DgsQ/w4LEf8OCxP/DwsU/w8LFv8PCxf/DwsY/w8LGf8PCxr/Dwsb/w8LG/8PCxv/Dwsb/w4KHv8OCh3/Dgoc/w4KHP8OChr/DwsX/w8LFv8PCxb/DgsV/w4KEv8NCgz/DQoQ/w0KEv8NChH/DQoQ/w0KD/8NCg7/DQoO/w0KDf8NCg3/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KDf8NCgz/DgsT/w0JUv8HBEH/BwNC/wgER/8HA0b/BwNH/wcDR/8IA0f/CANH/wgDR/8IA0f/BwNF/wgDRP8IA0T/CANC/wgDQf8IA0H/BwRF/wwIPv8QDB//Dwsi/w8LIf8QDB7/DAkx/wcDQP8HAzv/BgM2/wcENP8IBTz/CQVW/wwILv8NCw//DQoT/w0KEf8NChD/DQoP/w0KDv8NCg3/DQoN/w0KDf8NCg3/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KDf8NCg7/DQoP/w4MCv8QCI3/CgGk/wYBaf8EAFz/BQBh/wQAY/8EAGL/BQBg/wUAX/8FAF7/BQFd/wQBW/8FAVj/BQFV/wQBU/8EAVL/BAFN/wQAZv8JAnj/EAsn/w8LJv8PCyf/Dwwe/w0ISv8EAFX/BAFL/wYCY/8IAnz/CgGR/wkApf8LBkz/DgsO/w0KFv8NChP/DQoR/w0KEP8NCg//DQoO/w0KDf8NCg3/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KDf8NCg3/DQoO/w0KEf8NCgb/EAth/wwAuv8NAav/CQOP/wcCfP8IAYP/CQGN/wsClP8LApv/DAKh/w0DqP8OA6z/EAOx/xEDtf8TBLn/FAa7/xcKxv8RCZ//BQB8/w8JR/8RDCb/EAss/xALI/8PCUX/CgWN/wwDkP8NAZ//DACe/wwAmf8LAKP/CwVd/w8LEP8OChj/DQoV/w0KE/8NChL/DQoQ/w0KD/8NCg7/DQoO/w0KDf8NCg3/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KDf8NCg3/DQoO/w0KD/8NChL/DQoI/xAMRv8MAbP/DQCt/w0AuP8MArD/CQKT/wkAjf8LAJ3/DACp/w0AsP8OALn/DgDB/w8AyP8RAND/EgDW/xMA2/8VA+P/Gwvk/w0Gm/8JA2D/Ew0t/xEMMf8RDCv/Dws5/wwGrv8MAKn/DQCc/wwAnP8NAJz/CwCp/woEcv8PCxX/Dgoa/w4KFv8NChX/DQoT/w0KEf8NChD/DQoP/w0KDv8NCg3/DQoN/w0KDf8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KDf8NCg3/DQoO/w0KD/8NChD/DQoT/w0KDf8PDC//DgOw/wwAsf8MALD/DAC2/w0Bu/8LA6b/CgKQ/wsAmP8MAKX/DQCt/w0AtP8OALr/EAHD/xEAyv8RAM//FAPV/xgG4f8cDd7/CwaE/xAKN/8SDDT/Egwz/xELMv8NCJv/DAGt/wwAo/8MAKP/DACj/wwAr/8KBIf/Dwsc/w4KHP8OChn/DgoW/w0KFf8NChP/DQoR/w0KEP8NCg//DQoO/w0KDf8NCg3/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDf8NCg3/DQoO/w0KDv8NCg//DQoR/w0KE/8NChP/Dwwd/w8Fqf8NALj/DACz/w0As/8NALf/DgDC/w0DvP8LA6L/CwCf/wsAs/8NAL//DQDG/w4A0f8RANj/EgDe/xQC5v8XBuv/HQv3/xwQ5v8QCl//Ew0z/xIMO/8SDDH/DwmM/w0Ctv8MAKn/DACp/wwAqf8MALX/CgOY/w4LJf8PCx7/Dgoc/w4KGf8OChf/DQoU/w0KEv8NChH/DQoQ/w0KDv8NCg7/DQoN/w0KDf8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDf8NCg3/DQoN/w0KDv8NCg//DQoQ/w0KEv8NChT/DQoY/w8LEv8RCIn/DgDN/w4Auf8OALj/DgC6/w4Auv8PAML/DgLJ/w8GuP8SDJH/EAqO/xUOkf8bEZL/GhCW/xsQmv8cEp//HhSj/yAVpf8kGLT/GxR6/xIMN/8TDT//Ew00/w8Kd/8NA7z/DACw/w0AsP8MALH/DQC5/wsBqv8OCjP/Dwsf/w8LIP8OChv/DgoZ/w4KF/8NChT/DQoS/w0KEf8NCg//DQoO/w0KDf8NCg3/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCg3/DQoN/w0KDv8NCg//DQoQ/w0KEv8NChP/DQoW/w4KGf8OChr/Dwsj/w4Gd/8PAMX/DwDG/w4Au/8OAL3/DgC+/w4Av/8OAMb/DgSs/woGaf8EA0j/DQlA/xYQOv8WEDn/FQ86/xUPOv8VDzr/FQ44/xUOP/8UDUP/FA1C/xQNOf8QC2X/Dwa9/w0AuP8NAbX/DQG3/w4Avf8MAbr/DglB/xALIP8PCyP/Dwse/w4KG/8OChj/DgoW/w0KFP8NChL/DQoQ/w0KD/8NCg7/DQoN/w0KDf8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCg3/DQoN/w0KDf8NCg//DQoP/w0KEf8NChP/DQoV/w4KF/8OChr/Dgoe/w8LH/8PDBr/DwlP/w4Csv8PAND/DwDC/w8Awf8OAMH/EQK0/wgAoP8HALj/DQWd/wUCZv8GA1L/EgtO/xcPSf8VDkn/FQ5K/xUOSv8VDkf/FQ5G/xUORv8VDj//EQxX/xAHuP8OAMD/DgG7/w4Avf8PAML/DwLI/w4IUv8QDCH/Dwsm/w8LIf8PCx7/Dgoa/w4KF/8NChX/DQoS/w0KEf8NCg//DQoO/w0KDf8NCg3/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KDf8NCg7/DQoP/w0KEP8NChL/DQoU/w4KFv8OChn/Dgoc/w8LH/8PCyT/EAsq/xEMI/8QDDX/EAaO/xAA0v8QAMz/EALG/wsEuv9QS4v/EA19/wQAsf8SBsD/CwWH/wMCWf8MB1H/Fg5N/xcPSv8VDkv/FQ5K/xUOSf8VDkn/Fg5F/xINTP8RCaz/DwDJ/w4Awf8PAMX/EADH/xAB0/8OCGf/EQwj/xALKf8PCyP/Dwsg/w4KHf8OChn/DgoX/w0KFP8NChL/DQoQ/w0KD/8NCg7/DQoN/w0KDf8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KDf8NCg3/DQoO/w0KD/8NChH/DQoS/w0KFf8OChj/Dgob/w8LHv8PCyL/EAsm/xALKv8RDDH/Egwx/xINLf8RCWj/EALC/xIB1/8HAMr/OTC2/6als/8KCXH/BQCt/xIE1f8SB7D/BwRt/wUCU/8SC1L/GBBO/xYOTf8WDk3/Fg5L/xYOSv8TDUb/Egya/xABz/8PAMf/EADK/xAAy/8RANr/Dwd7/xEMJv8QCyz/EAsm/w8LIv8PCx//Dgob/w4KGP8NChX/DQoT/w0KEf8NCg//DQoO/w0KDf8NCg3/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDf8NCg3/DQoO/w0KD/8NChD/DQoS/w0KFP8OChb/DgoZ/w4KHP8PCyD/Dwsl/xALKP8QDC3/Egwy/xIMNv8SDTz/Ew40/xMNTf8SB6f/FgPc/wAAwf+VkMn/xMLN/wgGbP8EAKb/EgLZ/xcG0/8QCZD/BAJY/woGU/8WD1L/Fg9O/xYPTv8WDk3/FA1G/xENhf8RAtT/EQDM/xEAzv8RAND/EwLf/xAHj/8RDCr/EQwv/xALKf8PCyX/Dwsh/w4KHf8OChn/DgoX/w0KFP8NChL/DQoQ/w0KD/8NCg7/DQoN/w0KDf8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCg3/DQoN/w0KDv8NCg//DQoR/w0KEv8NChX/DgoX/w4KG/8PCx//Dwsi/xALJ/8QCyv/EQww/xIMM/8SDTj/Ew08/xQNQv8VDkD/FQ9C/xYOgv8QBdH/Egm4/+7u8P+8us3/Cwps/wQApf8RAtT/FwXm/xkNv/8JBm3/BwNV/xcPVP8WD1D/Fg9Q/xUNSP8SDXH/EwTT/xAA0f8RANL/EgDS/xQD4v8QB6f/EQwv/xEMMf8QCyv/EAsn/w8LIv8PCx7/Dgob/w4KGP8NChX/DQoT/w0KEf8NCg//DQoO/w0KDf8NCg3/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCg3/DQoN/w0KDf8NCg7/DQoQ/w0KEf8NChP/DgoW/w4KGf8OChz/Dwsg/w8LJP8QCyn/EQwt/xIMMv8RCzr/Egw//xMMQv8TDEX/FA1J/xUNSf8WD0P/GRJh/wMAq/9gWbr//////7y6zf8QD2//AgCk/xIC0f8XA+j/Hw/i/xQNnv8UDVf/FxBQ/xcQU/8YEE//Ew9g/xUHy/8SANf/EwHV/xMC1/8WBeP/Ewi8/xELOP8SDDL/EQwu/xALKP8PCyT/Dwsg/w4KHP8OChn/DgoW/w0KE/8NChH/DQoQ/w0KD/8NCg3/DQoN/w0KDf8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KDf8NCg7/DQoP/w0KEP8NChL/DQoU/w4KF/8OChr/Dgod/w8LIf8PCyb/EAsq/xEML/8RDDb/BQNN/wQBUP8EAU7/AwFJ/wIBTv8OCFz/Fw9O/xUPS/8aElL/DgaW/8C+3P//////xMLT/xUUcf8BAKT/EwPQ/xYD5v8bDuP/FA1i/xYOU/8HBE7/CgZE/w0KTP8WCcL/FAHe/xQE2f8VBNv/GAfj/xYKzv8RC0X/Egwx/xEMMf8QCyv/EAsm/w8LIf8OCh7/Dgoa/w4KF/8NChT/DQoS/w0KEP8NCg//DQoO/w0KDf8NCg3/DQoM/w0KDP8NCgz/DQoM/w0KDf8NCg3/DQoO/w0KD/8NChH/DQoS/w0KFf8OChj/Dgob/w8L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PP8SDDj/Egwz/xEMLv8QCyn/Dwsk/w8LIP8OChz/DgoZ/w0KFf8NChP/DQoR/w0KD/8NCg7/DQoN/w0KDf8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KDf8NCg7/DQoP/w0KEP8NChL/DQoW/w0KEf8RDTj/DgKx/w0Atf8OAMT/EAPK/wUBdP8MB0H/Ew03/wwIVf8WCM//FADl/xYD3P8aCej/FxCY/xMNR/8MBYj/DAC2/wsArf8LALD/EAO2/wQAuP8TDqL/uLXQ///////n5uj/GxiK/wUCqv8RDFb/EAeT/wsAt/8NALP/DwDP/w4HrP8TDUf/FQ5D/xMNQP8TDTv/Egw2/xIMMf8QDCz/EAsn/w8LI/8PCx//Dgob/w4KGP8NChX/DQoS/w0KEf8NCg//DQoO/w0KDf8NCg3/DQoM/w0KDP8NCgz/DQoM/w0KDf8NCg3/DQoO/w0KD/8NChD/DQoS/w0KFP8NCRP/EA0o/w4Fpv8MALX/DgC5/w8Bxv8FAnj/CgY9/w4KM/8QCoL/EwLd/xQC1v8XBOb/Gw/H/xQPWP8XEGD/DQO3/wsAsP8LALL/DQC1/xAEuv8TBsD/DAPG/w0Hrf+enMf//////5uZvv8AAJX/EQxk/xIKgf8NAMH/DgC4/w8AyP8OBL3/EgxO/xUNP/8TDT7/Egw5/xIMNP8RDDD/EAsr/w8LJv8PCyL/Dwod/w4KGv8OChf/DQoU/w0KEv8NChD/DQoP/w0KDv8NCg3/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCg3/DQoN/w0KDf8NCg7/DQoQ/w0KEf8NChP/DQkV/xANG/8QB5T/DACy/w0Atf8PAcb/BgJ9/wYDMv8NCjz/Ege9/xIA3P8VAtv/GQni/xgSg/8UDET/GBFY/xAGsP8MALT/DQC2/w0DuP8WEHz/GxJj/x0UaP8dFm7/BwCl/4WAxf////v/Pzuc/wAAY/8XEXP/DgHI/w8Av/8QAMv/EATM/xAMV/8UDTv/Ew08/xIMN/8SDDL/EQwu/xALKP8PCyX/Dwsg/w4KHf8OChn/DgoW/w0KE/8NChH/DQoQ/w0KDv8NCg3/DQoN/w0KDf8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDf8NCg3/DQoO/w0KD/8NChH/DQoT/w0KFv8PCxL/Dwh//wsAr/8NAK3/DwDG/wkDgP8AARP/Dgpv/xIB3P8TANP/FQPl/xoQsv8VD0v/FQ5I/xcQS/8TCqX/DAC8/w4Buf8NAsT/CgZ2/xcPSv8WDVH/GRJI/xsPrf8AAMn/dnLC/87O1P8MCmP/Ew1j/xEFyf8PAMb/EADM/xEC1v8PCmP/FA04/xIMPP8SDDb/Eg0x/xAMKv8QCyf/Dwsi/w8LHv8OChv/DgoY/w0KFf8NChL/DQoR/w0KD/8NCg7/DQoN/w0KDf8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCg3/DQoN/w0KDv8NCg//DQoQ/w0KEf8NChX/DgoQ/w0ITf8IAYz/CwCo/w0AvP8MA57/CwVw/xIEvf8SANj/FADa/xgI2v8RDl7/BAJD/xMNTf8YEUH/FAuR/w0Aw/8OAL3/DgHL/wsHiP8TDUv/BgNF/wMDNf8UDYf/FwXn/wAAzf9hWcf/Z2SO/woFTP8WC7v/EADP/xAAy/8TAt7/CgZi/wIBL/8DAUf/AwFH/wQBUP8PCjr/EAsh/w8LIf8OCh3/DgoZ/w4KFv8NChT/DQoS/w0KEP8NCg//DQoO/w0KDf8NCg3/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KDf8NCg3/DQoO/w0KD/8NChH/DQoU/w0KDP8QC0r/CwST/wkDc/8LAKn/DgDI/xEA1P8TANP/FAHU/xUC2v8XBd//Fwys/woHZP8CAU//DQlC/xYOe/8PAMj/DgC//xAB0P8LBZn/Ew5N/xIJj/8NBJb/FAev/xUD4P8YB97/DADl/y4kqv8ZFEL/FAqo/xIA1/8RAM3/EwHc/xIHn/8OB4X/EAmS/xELk/8RC53/CwZp/w8LHf8PCyD/Dgob/w4KGP8NChX/DQoT/w0KEf8NCg//DQoO/w0KDf8NCg3/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCg3/DQoN/w0KDv8NCg//DQoQ/w0KE/8NCg3/EAs0/w8BxP8OBKL/CQZn/wwCn/8QANL/EQDY/xIA3f8UAeH/FwTi/xkG7v8eDdr/FQ2U/wQDUf8TDWb/EALH/w8AxP8RANT/DQWu/xIOSf8bDrv/FADq/xYC3v8VBNv/Fgbd/xwK6f8SBtP/DAlJ/xkQjP8SAN3/EQDR/xIA1/8VAuP/GQbr/xwL7v8hD/L/JhX9/xgQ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/f8eF7z/CQYo/w0KBf8NCg//DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KDv8MCQr/EQ8c/x4Q2f8dC/z/Hgz3/yAO+v8hEPr/IhL9/yQU/v8mF///KRr//yse//8vJP//JB5//w8LF/8PCyT/Dwsa/xEJef8YB+n/GQbz/xoJ8/8cDPf/Hw77/yER/f8kFf//Jxn//ykb//8rH///EQxx/xQQNP8hEvL/Hw/9/yIS/v8kFf//Jxn//ykb//8qHP//LB7//y4g//8vIf//Myf//yEbxP8MCRj/DQoL/w0KDf8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCg7/DQoN/w8MD/8WD2r/Fg2E/xYNgf8YD4b/IhmV/yMamf8kGpz/JR2g/ycgov8qIqv/Ix11/w4KEv8OCh7/Dwsf/w8LIf8NCxP/FQ5i/yEWqf8gFqX/Ihiq/yMarf8lHLD/Jh2y/ygftP8pIbT/KyO7/yMemP8RDSP/JBub/yUcsf8lHa7/Jx6z/yggtP8pIbT/KSKz/ykis/8pIrP/KSGz/ykisP8rJL3/GRVi/wwJBP8NCg7/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDf8NCg3/DAkB/wwKAP8MCgD/DAoA/w0LA/8NCwX/DQsG/w0LB/8NCgn/DgoK/wwJDf8OChr/Dgoa/w4KG/8OChz/Dgoe/w8LFv8QDBL/EAwT/w8ME/8PDBP/DwwT/w8LEv8OCxH/DgsQ/w4KDv8OChH/DgoY/w4LDP8OCwr/DQsI/w0LB/8NCwb/DQoF/w0KBP8MCgP/DAoC/wwKAv8MCQH/CwkA/w0KCv8NCg3/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KEP8NChH/DQoR/w0KEv8NChL/DQoT/w0KFP8NChX/DQoV/w0KFv8NChf/DQoW/w4KF/8OChj/DgoY/w4KGf8OChv/Dgkc/w4JHP8OChz/Dgoc/w4KHP8OChv/Dgob/w4KGv8OChn/DQoX/w0KFf8NChb/DQoV/w0KFP8NChP/DQoS/w0KEv8NChH/DQoR/w0KEP8NChD/DQoQ/w0KD/8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCg3/DQoN/w0KDf8NCg7/DQoO/w0KD/8NCg//DQoQ/w0KEf8NChL/DQoS/w0KE/8NChT/DQoV/w0KFf8NChb/DgoW/w4KFv8OChf/DgoX/w4KFv8OChb/DQoW/w0KFv8NChX/DQoU/w0KE/8NChL/DQoS/w0KEf8NChD/DQoQ/w0KD/8NCg7/DQoO/w0KDf8NCg3/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDf8NCg3/DQoN/w0KDf8NCg7/DQoO/w0KD/8NCg//DQoQ/w0KEf8NChH/DQoS/w0KEv8NChL/DQoT/w0KE/8NChT/DQoU/w0KFP8NChT/DQoT/w0KE/8NChL/DQoS/w0KEv8NChH/DQoR/w0KEP8NCg//DQoP/w0KDv8NCg7/DQoN/w0KDf8NCg3/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg7/DQoO/w0KD/8NCg//DQoQ/w0KEP8NChD/DQoR/w0KEf8NChH/DQoR/w0KEf8NChH/DQoR/w0KEf8NChH/DQoR/w0KEf8NChD/DQoP/w0KD/8NCg//DQoO/w0KDv8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg7/DQoO/w0KDv8NCg//DQoP/w0KD/8NCg//DQoQ/w0KEP8NChD/DQoQ/w0KEP8NChD/DQoP/w0KD/8NCg//DQoP/w0KD/8NCg7/DQoO/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoO/w0KDv8NCg7/DQoO/w0KDv8NCg//DQoP/w0KD/8NCg//DQoO/w0KDv8NCg7/DQoO/w0KDv8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCg3/DQoN/w0KDf8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/w0KDP8NCgz/DQoM/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
-$BgUrl    = 'https://rgf21.com/assets/app/bg-0be7a4500b44.jpg'   # 4.5.1: was ~128 KB of embedded base64. Downloaded once, hash-checked, cached.
+$BgUrl    = 'https://raw.githubusercontent.com/RGF21/rgf21/main/assets/app/bg-0be7a4500b44.jpg'   # 4.5.1: was ~128 KB of embedded base64. Downloaded once, hash-checked, cached.
 $BgSha256 = '0be7a4500b44688d154d15241aa01277ca1ac347d64e22736acf643a6aa716d7'
 
 # Decode a base64 PNG/JPEG into a frozen BitmapImage.
@@ -1677,7 +1648,7 @@ $logFile = Join-Path $DataDir 'activity.log'
 
 # --- Background picture: downloaded once, pinned by SHA-256, cached (4.5.1) ------------------------
 # It used to be ~131 KB of base64 inside this file, parsed and decoded on every start. Now this signed
-# file only carries the picture's SHA-256 ($BgSha256, next to $BgUrl). The picture comes from rgf21.com
+# file only carries the picture's SHA-256 ($BgSha256, next to $BgUrl). The picture comes from the GitHub repo
 # once, must match that hash, and is kept in the data folder. Offline, a 404, a wrong hash or any
 # error: the window keeps its plain background and the next start tries again. Nothing else changes.
 # These functions are defined here (right after $DataDir) because the sign-in window uses the
@@ -1780,7 +1751,7 @@ function Start-BgLoad {
         $tmp = "$Path.part"
         try {
             $u = [Uri]$Url
-            if ($u.Scheme -ne 'https' -or $u.Host -ne 'rgf21.com') { throw 'url' }
+            if ($u.Scheme -ne 'https' -or $u.Host -ne 'raw.githubusercontent.com') { throw 'url' }
             [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
             $dir = [IO.Path]::GetDirectoryName($Path)
             [void][IO.Directory]::CreateDirectory($dir)
@@ -1793,7 +1764,7 @@ function Start-BgLoad {
             $req.MaximumAutomaticRedirections = 3
             $resp = $req.GetResponse()
             try {
-                if ($resp.ResponseUri.Scheme -ne 'https' -or $resp.ResponseUri.Host -ne 'rgf21.com') { throw 'redirect' }
+                if ($resp.ResponseUri.Scheme -ne 'https' -or $resp.ResponseUri.Host -ne 'raw.githubusercontent.com') { throw 'redirect' }
                 if ($resp.ContentLength -gt 8MB) { throw 'too big' }
                 $in = $resp.GetResponseStream()
                 $out = [IO.File]::Create($tmp)
@@ -1821,16 +1792,8 @@ function Start-BgLoad {
     $script:BgJob = @{ PS = $ps; Handle = $ps.BeginInvoke(); Path = $path }
 }
 
-# --- Automatic bug reports -------------------------------------------------------------------
-# When something that should work fails (a crash, a tweak or install that fails, a download that fails
-# its security check, the tweak packs not loading, the wallpaper), the app sends a short report to
-# $BugReportUrl so it can be fixed: app version, Windows build, which part failed, the error and the
-# last 40 lines of the activity log, with your Windows user name, PC name and user folders removed
-# first (the server removes e-mails, IPs, tokens and ids again). Your Discord id is added only when you
-# are signed in. It runs in the background with a 5 second timeout and never blocks or slows the app,
-# sends at most $BugReportMax reports per session and each problem only once. Off in Settings
-# ("Send automatic bug reports").
-$BugReportUrl = 'https://bot.rgf21.com/api/bug-report'
+# --- Settings file (5.0.0: the automatic bug reports that lived here are gone; nothing is sent) --------
+$BugReportUrl = ''   # 5.0.0: automatic bug reports are gone - nothing is ever sent. Report bugs on GitHub Issues.
 $BugReportMax = 5
 $SettingsFile = Join-Path $DataDir 'settings.json'
 function Get-AppSetting([string]$Name, $Default) {
@@ -1843,8 +1806,7 @@ function Set-AppSetting([string]$Name, $Value) {
     $h[$Name] = $Value
     try { [IO.File]::WriteAllText($SettingsFile, ($h | ConvertTo-Json -Compress), [Text.Encoding]::ASCII) } catch { }
 }
-$script:BugReportsOn = $true
-try { $script:BugReportsOn = [bool](Get-AppSetting 'BugReports' $true) } catch { }
+$script:BugReportsOn = $false
 $script:BugSent = @{}
 $script:BugJobs = New-Object Collections.ArrayList
 # Removes this PC's user name, PC name and user folders before anything leaves the PC.
@@ -1857,49 +1819,9 @@ function Protect-BugText([string]$Text) {
     try { $dn = [string](Get-Variable DiscordName -Scope Script -ValueOnly -ErrorAction Stop); if ($dn.Length -ge 3) { $t = $t -replace [regex]::Escape($dn), '%NAME%' } } catch { }
     $t
 }
-$bugReportScript = {
-    param([string]$Url, [string]$Json)
-    try {
-        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-        $bytes = [Text.Encoding]::UTF8.GetBytes($Json)
-        $rq = [Net.HttpWebRequest]::Create($Url)
-        $rq.Method = 'POST'; $rq.ContentType = 'application/json'; $rq.Timeout = 5000; $rq.ReadWriteTimeout = 5000
-        $rq.UserAgent = 'RGF21-bug-report'; $rq.ContentLength = $bytes.Length
-        $st = $rq.GetRequestStream(); $st.Write($bytes, 0, $bytes.Length); $st.Close()
-        $rq.GetResponse().Close()
-    } catch { }
-}
 # Fire and forget: never throws, never waits.
 function Send-BugReport([string]$Component, [string]$Action, [string]$Message, [string]$Stack = '') {
-    try {
-        if (-not $script:BugReportsOn -or -not $BugReportUrl -or -not $Message) { return }
-        foreach ($j in @($script:BugJobs)) { if ($j.H.IsCompleted) { try { $j.PS.Dispose() } catch { }; $script:BugJobs.Remove($j) } }
-        if ($script:BugSent.Count -ge $BugReportMax) { return }
-        $first = ([string]$Stack -split "`n" | Where-Object { $_.Trim() } | Select-Object -First 1)
-        $key = '{0}|{1}|{2}' -f $Component, ($Message -replace '\d+', '#'), $first
-        if ($script:BugSent.ContainsKey($key)) { return }
-        $script:BugSent[$key] = Get-Date
-        $tail = ''
-        try { $tail = (Get-Content -LiteralPath $logFile -Tail 40 -ErrorAction Stop) -join "`n" } catch { }
-        $build = ''
-        try { $cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction Stop; $build = ('{0}.{1} {2}' -f $cv.CurrentBuild, $cv.UBR, $cv.DisplayVersion).Trim() } catch { }
-        $body = [ordered]@{
-            appVersion = [string]$AppVersion; windowsBuild = $build; component = $Component
-            action = (Protect-BugText $Action); errorMessage = (Protect-BugText $Message)
-            stack = (Protect-BugText ([string]$Stack)); logTail = (Protect-BugText $tail)
-        }
-        if ($body.errorMessage.Length -gt 1000) { $body.errorMessage = $body.errorMessage.Substring(0, 1000) }
-        if ($body.stack.Length -gt 4000) { $body.stack = $body.stack.Substring(0, 4000) }
-        if ($body.logTail.Length -gt 6000) { $body.logTail = $body.logTail.Substring($body.logTail.Length - 6000) }
-        try {
-            $du = Get-Variable DiscordUser -Scope Script -ValueOnly -ErrorAction Stop
-            if ($script:DiscordToken -and $du -and $du.id) { $body.discordId = [string]$du.id }
-        } catch { }
-        $json = $body | ConvertTo-Json -Compress
-        $ps = [PowerShell]::Create()
-        [void]$ps.AddScript($bugReportScript.ToString()).AddArgument($BugReportUrl).AddArgument($json)
-        [void]$script:BugJobs.Add(@{ PS = $ps; H = $ps.BeginInvoke() })
-    } catch { }
+    # 5.0.0: no automatic bug reports - nothing is sent. Report bugs on GitHub Issues.
 }
 # "Name: error" lines from a job's failed list -> one report each (dedupe and the cap still apply).
 function Send-FailedReports([string]$Component, $Failed) {
@@ -1990,102 +1912,15 @@ function Set-Translated($Node) {
     foreach ($c in [Windows.LogicalTreeHelper]::GetChildren($Node)) { if ($c -is [Windows.DependencyObject]) { Set-Translated $c } }
 }
 
-# --- Discord sign-in -----------------------------------------------------------------------
-# Nobody gets past this point without connecting Discord. Sign-in is Discord's own OAuth2
-# page in the browser; a tiny listener on 127.0.0.1 catches the answer. The session is kept,
-# encrypted for this Windows user, so you only sign in again when Discord's token runs out.
 Add-Type -AssemblyName System.Security
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-$discordSessionFile = Join-Path $DataDir 'discord-session.dat'
 
-# --- Premium licensing (offline, signed, HARDWARE-LOCKED keys - no server) -------------------
-$licenseStore = Join-Path $DataDir 'license.dat'   # the activated key, encrypted to this Windows user
-
-# A stable per-PC fingerprint, shown to the buyer so a key can be locked to their machine. Based on
-# the hardware UUID + the Windows MachineGuid, hashed to a short code like A1B2-C3D4-E5F6. It stays
-# the same across reboots and updates; it changes on a new PC or a clean Windows install (= new key).
-function Get-MachineId {
-    if ($script:MachineIdCache) { return $script:MachineIdCache }
-    $parts = @()
-    try { $parts += [string](Get-CimInstance Win32_ComputerSystemProduct -ErrorAction SilentlyContinue).UUID } catch { }
-    try { $parts += [string](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Cryptography' -Name MachineGuid -ErrorAction SilentlyContinue).MachineGuid } catch { }
-    $raw = (($parts | Where-Object { $_ -and $_ -notmatch '^0{8}-0{4}' }) -join '|')
-    if (-not $raw) { $raw = "$env:COMPUTERNAME|$env:PROCESSOR_IDENTIFIER" }
-    try {
-        $sha = [Security.Cryptography.SHA256]::Create()
-        $hex = (([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($raw))) -replace '-', '').Substring(0, 12)).ToUpper()
-        $script:MachineIdCache = '{0}-{1}-{2}' -f $hex.Substring(0, 4), $hex.Substring(4, 4), $hex.Substring(8, 4)
-    } catch { $script:MachineIdCache = 'UNKNOWN' }
-    $script:MachineIdCache
-}
-
-# Verify a key and return @{ Valid; Name; Tier; Expires; Machine; Reason }.
-# Reason: ok | empty | format | signature | expired | machine (locked to a different PC).
-function Test-License([string]$Token) {
-    $out = @{ Valid = $false; Name = ''; Tier = ''; Expires = ''; Machine = ''; Reason = 'empty' }
-    if (-not $Token) { return $out }
-    $parts = $Token.Trim().Split('.')
-    if ($parts.Count -ne 3 -or $parts[0] -ne 'CALI1') { $out.Reason = 'format'; return $out }
-    try {
-        $payloadBytes = [Convert]::FromBase64String($parts[1])
-        $sig = [Convert]::FromBase64String($parts[2])
-        $rsa = New-Object System.Security.Cryptography.RSACryptoServiceProvider
-        $rsa.FromXmlString($LicensePublicKey)
-        if (-not $rsa.VerifyData($payloadBytes, 'SHA256', $sig)) { $out.Reason = 'signature'; return $out }
-        $info = [Text.Encoding]::UTF8.GetString($payloadBytes) | ConvertFrom-Json
-        $out.Name = [string]$info.n; $out.Tier = [string]$info.t; $out.Expires = [string]$info.e
-        $out.Machine = [string]$info.m
-        if ($info.e -and $info.e -ne 'never') {
-            $exp = [datetime]::MinValue
-            if ([datetime]::TryParse([string]$info.e, [ref]$exp) -and (Get-Date).Date -gt $exp.Date) { $out.Reason = 'expired'; return $out }
-        }
-        # Hardware lock: a key with a machine id only works on that exact PC; keys without one are refused.
-        if ($LicenseRequireMachine -and -not "$($info.m)".Trim()) { $out.Reason = 'unbound'; return $out }
-        if ($info.m -and "$($info.m)".Trim() -and "$($info.m)".Trim().ToUpper() -ne (Get-MachineId)) { $out.Reason = 'machine'; return $out }
-        $out.Valid = $true; $out.Reason = 'ok'
-    } catch { $out.Reason = 'format' }
-    $out
-}
-
-# Store the activated key encrypted to this Windows account (so it doesn't copy to another PC/user).
-function Save-License([string]$Token) {
-    try {
-        if ($Token) { [IO.File]::WriteAllBytes($licenseStore, [Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes($Token), $null, 'CurrentUser')) }
-        else { Remove-Item -LiteralPath $licenseStore -Force -ErrorAction SilentlyContinue }
-    } catch { }
-}
-function Read-StoredLicenseToken {
-    try { if (Test-Path -LiteralPath $licenseStore) { return [Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($licenseStore), $null, 'CurrentUser')) } } catch { }
-    $null
-}
-# A plain-text license.lic dropped next to the exe or in the data folder activates on launch.
-function Import-LicenseDrop {
-    $dirs = @()
-    try { if ($SelfPath) { $dirs += [IO.Path]::GetDirectoryName($SelfPath) } } catch { }
-    try { if ($PSCommandPath) { $dirs += [IO.Path]::GetDirectoryName($PSCommandPath) } } catch { }
-    $dirs += $DataDir
-    foreach ($d in $dirs) {
-        if (-not $d) { continue }
-        $f = Join-Path $d 'license.lic'
-        if (Test-Path -LiteralPath $f) {
-            try { $tok = (Get-Content -LiteralPath $f -Raw).Trim(); if ((Test-License $tok).Valid) { Save-License $tok; return $tok } } catch { }
-        }
-    }
-    $null
-}
+# --- Plan state (5.0.0: one free plan; kept as functions so the UI code stays the same) ----------------
 function Get-PremiumState {
-    $tok = Read-StoredLicenseToken
-    $chk = Test-License $tok
-    if (-not $chk.Valid) { $drop = Import-LicenseDrop; if ($drop) { $tok = $drop; $chk = Test-License $tok } }
-    @{ Premium = [bool]$chk.Valid; License = $chk; Token = $tok }
+    # 5.0.0: no licences - everything is free.
+    @{ Premium = $false; License = @{ Valid = $false }; Token = '' }
 }
-# Activate a pasted/loaded key (returns the Test-License result); clear removes it.
-function Activate-License([string]$Token) {
-    $chk = Test-License $Token
-    if ($chk.Valid) { Save-License ($Token.Trim()); $script:License = $chk; Set-IsPremium }
-    $chk
-}
-function Remove-License { Save-License ''; $script:License = @{ Valid = $false }; Set-IsPremium }
+
 
 # Premium is unlocked by EITHER the connected Discord account holding the Premium role, OR a valid
 # signed license key. Recompute $script:IsPremium from both whenever either changes.
@@ -2103,209 +1938,42 @@ $script:Premium = Get-PremiumState
 $script:License = $script:Premium.License
 Set-IsPremium
 
-# --- Hardware id (for the Premium hardware lock) ------------------------------------------------
-# SHA-256 of a fixed app salt + the Windows MachineGuid + the motherboard serial + the system drive's
-# volume serial, as 64 lowercase hex chars. Only this hash leaves the PC. It survives reboots and
-# updates; it changes on another PC, a new motherboard, a Windows reinstall or a reformatted C: drive.
-function Get-Hwid {
-    if ($script:HwidCache) { return $script:HwidCache }
-    $guid = ''; $board = ''; $vol = ''
-    try { $guid = [string](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Cryptography' -Name MachineGuid -ErrorAction Stop).MachineGuid } catch { }
-    $hp = Get-HwProbe   # 4.4.3: read on a background thread at start; same queries, asked again here if that failed
-    if ($hp.BoardOk) { $board = [string]$hp.Board }
-    else { try { $board = [string](@(Get-CimInstance Win32_BaseBoard -ErrorAction Stop) | Select-Object -First 1).SerialNumber } catch { } }
-    if ($hp.VolOk) { $vol = [string]$hp.Vol }
-    else { try { $vol = [string](Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$($env:SystemDrive)'" -ErrorAction Stop).VolumeSerialNumber } catch { } }
-    if (-not $guid -and -not $board -and -not $vol) { $guid = "$env:COMPUTERNAME|$env:PROCESSOR_IDENTIFIER" }
-    $raw = '{0}|{1}|{2}|{3}' -f $HwidSalt, $guid.Trim().ToLower(), $board.Trim().ToLower(), $vol.Trim().ToLower()
-    $sha = [Security.Cryptography.SHA256]::Create()
-    try { $script:HwidCache = (([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($raw)))) -replace '-', '').ToLower() } finally { $sha.Clear() }
-    $script:HwidCache
-}
 
-# Checks a Premium token from the bot: CALIP1.<base64 JSON>.<base64 RSA-SHA256 signature>.
-# Valid only if the signature matches our public key, it is for THIS PC and THIS Discord account,
-# and it hasn't expired. -Grace also requires it to be issued in the last $PremiumGraceHours hours.
-# Returns the claims (d, h, iat, exp, pe) or $null.
-function Test-PremiumToken([string]$Token, [string]$DiscordId, [switch]$Grace) {
-    if (-not $Token -or -not $PremiumTokenPublicKey) { return $null }
-    $parts = $Token.Split('.')
-    if ($parts.Count -ne 3 -or $parts[0] -ne 'CALIP1') { return $null }
-    try {
-        $body = [Convert]::FromBase64String($parts[1]); $sig = [Convert]::FromBase64String($parts[2])
-        $rsa = New-Object System.Security.Cryptography.RSACryptoServiceProvider
-        try {
-            $rsa.FromXmlString($PremiumTokenPublicKey)
-            if (-not $rsa.VerifyData($body, 'SHA256', $sig)) { return $null }
-        } finally { $rsa.Clear() }
-        $c = [Text.Encoding]::UTF8.GetString($body) | ConvertFrom-Json
-        $nowS = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-        if ([string]$c.h -ne (Get-Hwid)) { return $null }
-        if ($DiscordId -and [string]$c.d -ne $DiscordId) { return $null }
-        if ([long]$c.exp -le $nowS) { return $null }
-        if ($Grace) {
-            $age = $nowS - [long]$c.iat
-            if ($age -lt -300 -or $age -ge ($PremiumGraceHours * 3600)) { return $null }
-        }
-        return $c
-    } catch { return $null }
-}
-
-function Read-DiscordSession {
-    try {
-        if (-not (Test-Path -LiteralPath $discordSessionFile)) { return $null }
-        $bytes = [Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($discordSessionFile), $null, 'CurrentUser')
-        $s = [Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json
-        if ([datetime]::Parse($s.Expires, $null, 'RoundtripKind') -le (Get-Date).AddMinutes(5)) { return $null }
-        $s
-    } catch { $null }
-}
-
-# PremiumToken = the last signed token from the bot (hardware-locked to this PC). Offline, it keeps
-# Premium on for $PremiumGraceHours after it was issued. Scope = the OAuth scopes the token was granted.
-function Save-DiscordSession([string]$Token, [int]$ExpiresIn, $User, [bool]$Premium = $false, [string]$PremiumToken = '', [string]$Scope = '') {
-    $json = @{ Token = $Token; Expires = (Get-Date).AddSeconds($ExpiresIn).ToString('o'); Id = $User.id; Name = Get-DiscordName $User
-               Username = $User.username; Avatar = $User.avatar; Premium = $Premium; Scope = $Scope
-               PremiumToken = $(if ($PremiumToken) { $PremiumToken } else { $null }) } | ConvertTo-Json -Compress
-    $bytes = [Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes($json), $null, 'CurrentUser')
-    [IO.File]::WriteAllBytes($discordSessionFile, $bytes)
-}
-
-# Seconds left on a saved token.
-function Get-SessionSecondsLeft($s) { [int]([datetime]::Parse($s.Expires, $null, 'RoundtripKind') - (Get-Date)).TotalSeconds }
-
-# Offline grace: a cached "Premium" only counts with a valid signed token for this PC and account,
-# issued in the last $PremiumGraceHours.
-function Test-PremiumGrace($s) {
-    if (-not $s -or -not $s.Premium -or -not ($s.PSObject.Properties.Name -contains 'PremiumToken') -or -not $s.PremiumToken) { return $false }
-    [bool](Test-PremiumToken ([string]$s.PremiumToken) ([string]$s.Id) -Grace)
-}
-
-# Does a saved session's token carry the scope the Premium check needs? (identify: the bot reads
-# who you are with it). Older sessions without a recorded scope are asked to sign in again.
-function Test-SessionScope($s) {
-    if (-not $PremiumApiUrl) { return $true }
-    $s -and ($s.PSObject.Properties.Name -contains 'Scope') -and ([string]$s.Scope -split '[ +]' -contains 'identify')
-}
-
-function Get-DiscordUser([string]$Token) {
-    Invoke-RestMethod -Uri 'https://discord.com/api/v10/users/@me' -Headers @{ Authorization = "Bearer $Token" } -TimeoutSec 10 -UseBasicParsing
-}
-
-# --- Premium check (background, server-side, hardware-locked) -----------------------------------
-# Runs on its own runspace so the window never freezes; a DispatcherTimer only polls IsCompleted.
-# Asks the bot: POST $PremiumApiUrl { accessToken, hwid }. The bot reads who you are from Discord with
-# your token, looks up your paid time in its own database and checks the PC lock. Answers:
-#   ok       200 - Premium yes/no (+ a signed token when yes)
-#   mismatch 403 hwid_mismatch - Premium is linked to another PC (/resetpc in Discord moves it)
-#   revoked  401 - the Discord token is dead: sign in again
-#   unknown  offline, 429, 5xx - falls back to the offline grace
-$script:PremiumCheckScript = {
-    param($Token, $ApiUrl, $Hwid)
-    try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
-    $out = @{ State = 'unknown'; User = $null; Premium = $false; Token = $null; ExpiresAt = 0 }
-    $body = @{ accessToken = $Token; hwid = $Hwid } | ConvertTo-Json -Compress
-    try {
-        $r = Invoke-RestMethod -Uri $ApiUrl -Method Post -Body $body -ContentType 'application/json' -TimeoutSec 15 -UseBasicParsing
-        $out.State = 'ok'
-        $out.Premium = [bool]$r.premium
-        $out.Token = [string]$r.token
-        $out.ExpiresAt = [long]$r.expiresAt
-        $out.User = $r.user
-    } catch {
-        $resp = $_.Exception.Response
-        $code = 0; if ($resp) { try { $code = [int]$resp.StatusCode } catch { } }
-        $err = ''; try { $err = [string](($_.ErrorDetails.Message | ConvertFrom-Json).error) } catch { }
-        if ($code -eq 403 -or $err -eq 'hwid_mismatch') { $out.State = 'mismatch' }
-        elseif ($code -eq 401) { $out.State = 'revoked' }
-    }
-    $out
-}
-
-# -Early (4.4.3): starts the request while the app is still loading; its answer is used once the window
-# is up (the next Start-PremiumCheck, from the window's Loaded event, starts polling for it).
+# 5.0.0: no server. "Start-PremiumCheck" now loads the bundled (formerly Premium) pack once, shortly
+# after the window is up - the same moment the old server answer arrived, so the card build, the first
+# PC check and the page redraw run exactly as before.
 function Start-PremiumCheck([scriptblock]$Then = $null, [switch]$Early) {
-    if (-not $PremiumApiUrl -or -not $script:DiscordToken) { return }
-    if ($script:PremCheck) { if ($Then) { $script:PremCheck.Then = $Then } }   # one at a time
-    else {
-        $ps = [powershell]::Create()
-        [void]$ps.AddScript($script:PremiumCheckScript.ToString()).AddArgument($script:DiscordToken).AddArgument($PremiumApiUrl).AddArgument((Get-Hwid))
-        $script:PremCheck = @{ PS = $ps; Handle = $ps.BeginInvoke(); Then = $Then }
-    }
     if ($Early) { return }
-    if (-not $script:PremPoll) {
-        $script:PremPoll = New-Object Windows.Threading.DispatcherTimer
-        $script:PremPoll.Interval = [TimeSpan]::FromMilliseconds(100)
-        $script:PremPoll.Add_Tick({ Complete-PremiumCheck })
+    $script:DiscordPremium = $true
+    if ($script:PackLoaded) {
+        $script:PremiumConfirmedAt = Get-Date
+        if ($Then) { & $Then @{ State = 'ok'; Premium = $true } }
+        return
     }
-    if (-not $script:PremPoll.IsEnabled) { $script:PremPoll.Start() }
+    if ($Then) { $script:LocalPackThen = $Then }
+    if ($script:LocalPackTimer) { return }
+    $script:LocalPackTimer = New-Object Windows.Threading.DispatcherTimer
+    $script:LocalPackTimer.Interval = [TimeSpan]::FromMilliseconds(150)
+    $script:LocalPackTimer.Add_Tick({ param($s) $s.Stop(); $script:LocalPackTimer = $null; Complete-PremiumCheck })
+    $script:LocalPackTimer.Start()
 }
 
 function Complete-PremiumCheck {
-    $c = $script:PremCheck
-    if (-not $c -or -not $c.Handle.IsCompleted) { return }
-    $script:PremPoll.Stop(); $script:PremCheck = $null
-    $res = $null
-    try { $res = $c.PS.EndInvoke($c.Handle) | Select-Object -First 1 } catch { } finally { $c.PS.Dispose() }
     $before = $script:IsPremium
-    Set-PremiumResult $res
-    if ($res -and $res.State -eq 'ok' -and $script:DiscordPremium -and -not $script:PackLoaded) { Start-PackFetch }
-    if (-not $script:PackFetch) { Start-InitialDetect }   # no Premium pack coming: the first PC check needn't wait
-    Update-PremiumUi
-    # Premium just turned on/off: redraw the page so locked pages open (or lock) right away.
-    if ($before -ne $script:IsPremium -and $script:CardQueue -and $script:Page -and -not $script:SearchActive) { Show-Page $script:Page }
-    if ($c.Then) { & $c.Then $res }
-}
-
-function Set-PremiumResult($res) {
-    $s = Read-DiscordSession
-    $sid = if ($s) { [string]$s.Id } else { '' }
-    if ($res -and $res.State -eq 'ok') {
-        $script:HwidMismatch = $false
-        $tok = ''
-        if ($res.Premium) {
-            # Only a token the bot signed for THIS PC and THIS account turns Premium on.
-            if (Test-PremiumToken ([string]$res.Token) $sid) { $tok = [string]$res.Token }
-            else { try { Write-Log 'Premium answer had no valid signed token for this PC - ignored.' } catch { } }
-        }
-        $script:DiscordPremium = [bool]$tok
-        $script:PremiumExpiresAt = [long]$res.ExpiresAt
-        if ($s) {
-            $u = if ($res.User -and [string]$res.User.id -eq $sid) { $res.User } else { [pscustomobject]@{ id = $s.Id; username = $s.Username; global_name = $s.Name; avatar = $s.Avatar } }
-            try { Save-DiscordSession $s.Token (Get-SessionSecondsLeft $s) $u $script:DiscordPremium $tok ([string]$s.Scope) } catch { }
-        }
-    } elseif ($res -and $res.State -eq 'mismatch') {
-        # Premium is linked to another PC: lock here and drop the cached token so offline grace can't keep it.
-        $wasMismatch = [bool]$script:HwidMismatch
-        $script:DiscordPremium = $false
-        $script:HwidMismatch = $true
-        if ($s) {
-            $u = [pscustomobject]@{ id = $s.Id; username = $s.Username; global_name = $s.Name; avatar = $s.Avatar }
-            try { Save-DiscordSession $s.Token (Get-SessionSecondsLeft $s) $u $false '' ([string]$s.Scope) } catch { }
-        }
-        if (-not $wasMismatch) { Show-Dialog 'Premium is linked to another PC' $script:HwidMismatchText }
-    } elseif ($res -and $res.State -eq 'revoked') {
-        # Token revoked/expired: forget it, lock Premium, ask to sign in again.
-        $script:DiscordPremium = $false
-        $script:DiscordToken = $null
-        Remove-Item -LiteralPath $discordSessionFile -Force -ErrorAction SilentlyContinue
-        Show-Dialog 'Connect Discord again' 'Your Discord sign-in has run out or was removed. Restart RGF21 and connect Discord again to keep using Premium.' 'Restart now' 'Later' { Restart-CaliTweaks }
-    } else {
-        $script:DiscordPremium = Test-PremiumGrace $s    # offline: status only (Premium tweaks need the server)
+    if (-not $script:PackLoaded) {
+        try { Import-PremiumPack '' }
+        catch { $script:PackState = 'error'; Write-UiLog "The bundled tweak pack couldn't be loaded: $($_.Exception.Message)" }
     }
-    if ($res -and $res.State -eq 'ok' -and $script:DiscordPremium) { $script:PremiumConfirmedAt = Get-Date; $script:PremiumToken = $tok }
-    if (-not $script:DiscordPremium -and $script:Pack) { Remove-PremiumPack 'Premium is not active on this PC' }
-    Set-IsPremium
+    if (-not $script:PackLoaded) { Start-InitialDetect }
+    Update-PremiumUi
+    if ($before -ne $script:IsPremium -and $script:CardQueue -and $script:Page -and -not $script:SearchActive) { Show-Page $script:Page }
+    $then = $script:LocalPackThen; $script:LocalPackThen = $null
+    if ($then) { & $then @{ State = 'ok'; Premium = [bool]$script:PackLoaded } }
 }
 
-# Starts a fresh copy of the app (it shows the Discord sign-in when there's no session) and closes this one.
-function Restart-CaliTweaks {
-    try { if ($SelfPath -and (Test-Path -LiteralPath $SelfPath)) { Start-Process -FilePath $SelfPath } } catch { }
-    $window.Close()
-}
 
-# Premium-only actions the engine runs (Start-Work 'action'). Undo/restore actions stay free so a
-# lapsed subscriber can always roll back what Premium changed.
+
+# Actions that came from the former Premium pack (they need that pack loaded, which happens right after start).
 $PremiumActions = 'clean-temp', 'flush-dns', 'restart-explorer', 'discord-clean', 'nv-shader-cache', 'nv-leftovers', 'fn-competitive'
 function Test-IsPremiumActionId([string]$Id) {
     ($PremiumActions -contains $Id) -or ($Id -like 'gp-apply:*') -or ($Id -like 'gpuclean-full|*') -or ($Id -like 'gpuclean-remove|*') -or ($Id -like 'uninstall|*') -or ($Id -like 'uninstall-multi|*') -or ($Id -eq 'uninstall-rec') -or ($Id -like 'mem-auto-on|*')
@@ -2314,102 +1982,15 @@ function Test-PremiumAction([string]$Id) {
     if (Test-PremiumFresh) { return $false }
     Test-IsPremiumActionId $Id
 }
-# --- Premium pack: fetch, load, unload (4.1) ------------------------------------------------------
-# The Premium tweaks, actions and pages live on the server, not in this file. After the bot confirms
-# Premium for this PC (Start-PremiumCheck), the app asks POST $PremiumPackUrl with the signed token
-# and this PC's hashed id. The server checks its database again, then encrypts the pack to an RSA key
-# this app made for that one request and only holds in memory (AES-256 + HMAC-SHA256 inside). The
-# pack is kept in memory only - never written to disk - and is dropped when Premium ends, the PC
-# doesn't match, or the token is revoked. Offline, Premium status still shows, but Premium tweaks
-# can't be loaded or applied: applying one re-confirms with the server when the last check is older
-# than $PremiumReconfirmMinutes minutes.
+# --- Bundled pack (formerly Premium): load and unload ------------------------------------------------
+# 5.0.0: loaded from this file right after the window opens (Start-PremiumCheck). Kept in memory.
 $script:Pack = $null              # @{ Engine; TweaksJson; Functions; Exp; Id; Version } of the loaded pack
 $script:PackLoaded = $false
 $script:PackTweaks = $null
 $script:PackState = ''            # '' | loading | ready | offline | denied | error
 $script:PremiumIds = @()          # ids of the Premium switches the pack added to $Tweaks
 $script:PremiumConfirmedAt = $null  # last time the server said yes (verify or pack)
-$script:PremiumToken = ''         # the last signed token from the bot (memory copy)
 
-# Runs on its own runspace: POST { hwid, pub, ...fields } with an optional Bearer token, then checks
-# and decrypts the sealed answer. Returns @{ State = ok|denied|limited|offline|error; Plain; Error }.
-$script:SecureFetchScript = {
-    param($Url, $Auth, $Fields, $Hwid)
-    $out = @{ State = 'error'; Plain = $null; Error = ''; Code = 0 }
-    $rsa = $null
-    try {
-        try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
-        try { $rsa = New-Object System.Security.Cryptography.RSACng 2048 } catch { $rsa = $null }
-        if (-not $rsa) { $rsa = [Security.Cryptography.RSA]::Create(); try { $rsa.KeySize = 2048 } catch { } }
-        $pp = $rsa.ExportParameters($false)
-        $body = @{ hwid = $Hwid; pub = @{ n = [Convert]::ToBase64String($pp.Modulus); e = [Convert]::ToBase64String($pp.Exponent) } }
-        if ($Fields) { foreach ($k in @($Fields.Keys)) { $body[$k] = $Fields[$k] } }
-        $headers = @{}
-        if ($Auth) { $headers['Authorization'] = "Bearer $Auth" }
-        $r = Invoke-RestMethod -Uri $Url -Method Post -Headers $headers -Body ($body | ConvertTo-Json -Compress) -ContentType 'application/json' -TimeoutSec 30 -UseBasicParsing
-        if ([int]$r.v -ne 1 -or -not $r.ek -or -not $r.ct) { throw 'Unexpected answer from the server.' }
-        $keys = [byte[]]$rsa.Decrypt([Convert]::FromBase64String([string]$r.ek), [Security.Cryptography.RSAEncryptionPadding]::OaepSHA1)
-        if ($keys.Length -ne 64) { throw 'Bad key from the server.' }
-        $encKey = [byte[]]$keys[0..31]; $macKey = [byte[]]$keys[32..63]
-        $iv = [Convert]::FromBase64String([string]$r.iv); $ct = [Convert]::FromBase64String([string]$r.ct)
-        $aad = [Text.Encoding]::UTF8.GetBytes('CALIPACK1|' + [string]$r.nonce + '|' + $Hwid)
-        $hm = New-Object System.Security.Cryptography.HMACSHA256 (, $macKey)
-        $ms = New-Object System.IO.MemoryStream
-        $ms.Write($aad, 0, $aad.Length); $ms.Write($iv, 0, $iv.Length); $ms.Write($ct, 0, $ct.Length)
-        $calc = $hm.ComputeHash($ms.ToArray()); $hm.Dispose()
-        $given = [Convert]::FromBase64String([string]$r.mac)
-        $diff = $calc.Length -bxor $given.Length
-        for ($i = 0; $i -lt [Math]::Min($calc.Length, $given.Length); $i++) { $diff = $diff -bor ($calc[$i] -bxor $given[$i]) }
-        if ($diff -ne 0) { throw 'The answer from the server was changed on the way.' }
-        $aes = [Security.Cryptography.Aes]::Create()
-        $aes.Mode = 'CBC'; $aes.Padding = 'PKCS7'; $aes.Key = $encKey; $aes.IV = $iv
-        $dec = $aes.CreateDecryptor()
-        $gz = $dec.TransformFinalBlock($ct, 0, $ct.Length)
-        $dec.Dispose(); $aes.Dispose()
-        $zs = New-Object System.IO.Compression.GZipStream ((New-Object System.IO.MemoryStream (, $gz)), [IO.Compression.CompressionMode]::Decompress)
-        $sr = New-Object System.IO.StreamReader ($zs, [Text.Encoding]::UTF8)
-        $out.Plain = $sr.ReadToEnd(); $sr.Dispose()
-        [Array]::Clear($keys, 0, $keys.Length); [Array]::Clear($encKey, 0, 32); [Array]::Clear($macKey, 0, 32)
-        $out.State = 'ok'
-    } catch {
-        $resp = $_.Exception.Response
-        if ($resp) { try { $out.Code = [int]$resp.StatusCode } catch { } }
-        try { $out.Error = [string](($_.ErrorDetails.Message | ConvertFrom-Json).error) } catch { }
-        if (-not $out.Error) { $out.Error = $_.Exception.Message }
-        $out.State = $(if ($out.Code -eq 401 -or $out.Code -eq 403) { 'denied' } elseif ($out.Code -eq 429) { 'limited' } elseif ($out.Code -eq 0 -or $out.Code -ge 500) { 'offline' } else { 'error' })
-    } finally { if ($rsa) { try { $rsa.Dispose() } catch { } } }
-    $out
-}
-
-# Polls a background fetch from the UI thread; runs $Done with its result on completion.
-# 4.4.3: optional $Runspace (one opened ahead of time) and a 50 ms poll instead of 250 ms.
-function Start-SecureFetch([string]$Url, [string]$Auth, [hashtable]$Fields, [scriptblock]$Done, $Runspace = $null) {
-    $ps = [powershell]::Create()
-    if ($Runspace) { $ps.Runspace = $Runspace }
-    [void]$ps.AddScript($script:SecureFetchScript.ToString()).AddArgument($Url).AddArgument($Auth).AddArgument($Fields).AddArgument((Get-Hwid))
-    $job = @{ PS = $ps; RS = $Runspace; Handle = $ps.BeginInvoke(); Done = $Done; Finished = $false }
-    $t = New-Object Windows.Threading.DispatcherTimer
-    $t.Interval = [TimeSpan]::FromMilliseconds(50)
-    $job.Timer = $t
-    $t.Tag = $job
-    $t.Add_Tick({
-        param($s)
-        if ($s.Tag.Handle.IsCompleted) { Complete-SecureFetch $s.Tag }
-    })
-    $t.Start()
-    $job
-}
-# Hands a finished fetch to its Done block (once). Also called directly when the answer is already there.
-function Complete-SecureFetch($j) {
-    if ($j.Finished) { return }
-    $j.Finished = $true
-    $j.Timer.Stop()
-    $res = $null
-    try { $res = $j.PS.EndInvoke($j.Handle) | Select-Object -First 1 } catch { $res = @{ State = 'error'; Error = $_.Exception.Message } }
-    finally { $j.PS.Dispose(); if ($j.RS) { try { $j.RS.Dispose() } catch { } } }
-    if (-not $res) { $res = @{ State = 'error'; Error = 'No answer.' } }
-    & $j.Done $res
-}
 
 # 4.4.2: a retired tweak (Section 'Retired') stays in the packs only so people who applied it can undo it.
 # It is shown only while it is still on here; once off it disappears. Older apps hide it through Cpu = 'Retired'.
@@ -2421,43 +2002,14 @@ function Select-PcTweaks($List) {
 }
 
 function Test-PremiumFresh {
-    $script:IsPremium -and $script:PremiumConfirmedAt -and ((Get-Date) - $script:PremiumConfirmedAt).TotalMinutes -lt $PremiumReconfirmMinutes
+    [bool]$script:IsPremium   # 5.0.0: nothing to re-confirm
 }
 
-function Start-PackFetch {
-    if (-not $PremiumPackUrl -or $script:PackFetch -or -not $script:DiscordPremium -or -not $script:PremiumToken) { return }
-    $script:PackState = 'loading'; $script:PackTriedAt = Get-Date
-    $script:PackFetch = Start-SecureFetch $PremiumPackUrl $script:PremiumToken @{ app = $AppVersion } { param($r) Complete-PackFetch $r }
-}
 
-function Complete-PackFetch($r) {
-    $script:PackFetch = $null
-    if ($r.State -eq 'ok') {
-        try { Import-PremiumPack ([string]$r.Plain) }
-        catch { $script:PackState = 'error'; Write-UiLog "Premium couldn't be loaded: $($_.Exception.Message)"; Send-BugReport 'Premium pack' 'load' $_.Exception.Message $_.ScriptStackTrace }
-    } elseif ($r.State -eq 'denied') {
-        $script:PackState = 'denied'
-        Write-UiLog 'The server did not confirm Premium for this PC.'
-        if ($script:PackLoaded) { Remove-PremiumPack 'the server did not confirm Premium' }
-        Start-PremiumCheck
-    } else {
-        $script:PackState = $(if ($r.State -eq 'offline') { 'offline' } else { 'error' })
-        Write-UiLog 'Premium needs an internet connection - could not reach the server.'
-    }
-    $r = $null
-    Start-InitialDetect   # if it was still waiting for the pack (no-op otherwise)
-    Update-PremiumUi
-    if ($script:CardQueue -and $script:Page -and -not $script:SearchActive) { Show-Page $script:Page }
-}
 
 # Loads a decrypted pack: checks it is for this PC and account, defines its code, adds its switches.
 function Import-PremiumPack([string]$Plain) {
-    $p = $Plain | ConvertFrom-Json
-    $s = Read-DiscordSession
-    if ([int]$p.v -ne 1) { throw 'This Premium pack needs a newer RGF21.' }
-    if ([string]$p.h -ne (Get-Hwid)) { throw 'This Premium pack is for another PC.' }
-    if ($s -and [string]$p.d -ne [string]$s.Id) { throw 'This Premium pack is for another Discord account.' }
-    if ([long]$p.exp -le [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) { throw 'This Premium pack has expired.' }
+    $p = Get-LocalPremiumPack   # 5.0.0: bundled in this file (build/build.py), no server, no checks
     if ($script:Pack) { Remove-PremiumPack -Quiet }
     $names = @(Import-PackCode ([string]$p.engine)) + @(Import-PackCode ([string]$p.ui))
     $script:PackTweaks = @(([string]$p.tweaks | ConvertFrom-Json).tweaks)
@@ -2518,34 +2070,16 @@ function Resume-DeferredWork {
     if (-not $w) { return }
     Set-Busy $false
     if (-not (Test-PremiumFresh)) {
-        Write-UiLog 'Premium could not be confirmed with the server, so Premium changes were skipped.'
-        Show-Toast 'Premium needs an internet connection to apply Premium changes.' 'warn'
+        Write-UiLog 'The bundled tweak pack was not loaded yet, so its changes were skipped.'
+        Show-Toast 'Some tweaks were still loading and were skipped. Try again in a moment.' 'warn'
     }
     Start-Work $w.Mode $w.Changes $w.RestorePoint $w.ActionId $w.Values -Confirmed
 }
 
-# "Undo Premium changes": works without Premium. Gets the revert list from the server (signed-in
-# Discord account, any plan), then turns off every Premium tweak still on here (restore point first).
+# Old "Undo Premium changes" button (still shown by older layouts).
 function Start-PremiumUndo {
-    if ($script:Busy -or $script:UndoFetch) { return }
-    if (-not $PremiumUndoUrl -or -not $script:DiscordToken) { Show-Toast 'Connect Discord first, then try again.' 'warn'; return }
-    Show-Dialog 'Undo Premium changes?' 'RGF21 gets the undo list from our server (no Premium needed) and turns off every Premium tweak still on here, putting back your own earlier values where it saved them. NVIDIA and Fortnite settings go back to the copies saved before their first change. A restore point is made first.' 'Undo' 'Cancel' {
-        Write-UiLog 'Getting the undo list from the server...'
-        Set-Busy $true
-        $script:UndoFetch = Start-SecureFetch $PremiumUndoUrl '' @{ accessToken = $script:DiscordToken; app = $AppVersion } { param($r) Complete-UndoFetch $r }
-    }
-}
-function Complete-UndoFetch($r) {
-    $script:UndoFetch = $null
-    Set-Busy $false
-    if ($r.State -ne 'ok') {
-        Show-Toast 'Could not get the undo list. Check your internet connection and try again.' 'warn'
-        Write-UiLog "Undo list not available ($($r.State))."
-        return
-    }
-    $script:PendingUndoJson = [string]$r.Plain
-    Write-UiLog 'Turning off Premium changes...'
-    Start-Work 'action' @{} $false 'premium-undo'
+    # 5.0.0: every tweak is in the app now, so its own Off/Undo buttons (or Restore) turn anything off.
+    Show-Toast 'Every tweak is included now: turn any of them off on its page, or use Restore.' 'info'
 }
 
 # 4.2.2: does this PC have Premium changes to undo? A small record is written when Premium switches
@@ -2586,445 +2120,47 @@ function Test-PremiumChangesOnPc {
     $r
 }
 
-function Get-DiscordName($User) { if ($User.global_name) { $User.global_name } else { $User.username } }
+
 
 # The profile picture on Discord's CDN, or Discord's own default picture when there is none.
-function Get-DiscordAvatarUrl($User) {
-    if ($User.avatar) { return "https://cdn.discordapp.com/avatars/$($User.id)/$($User.avatar).png?size=128" }
-    $index = 0
-    try { $index = ([UInt64]$User.id -shr 22) % 6 } catch { }
-    "https://cdn.discordapp.com/embed/avatars/$index.png"
-}
 
-# The small pages the browser shows during the Discord sign-in (served by the app on 127.0.0.1).
-# Kind: wait (spinner) | ok (green check) | err (red cross). Same look as rgf21.com.
-function New-SignInHtml([string]$Kind, [string]$Title, [string]$Message, [string]$Script = '') {
-    $enc = { param($s) [Net.WebUtility]::HtmlEncode($s) }
-    $status = switch ($Kind) {
-        'ok'   { '<div class="st"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>' }
-        'err'  { '<div class="st"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg></div>' }
-        default { '<div class="spin" role="progressbar" aria-label="Loading"></div>' }
-    }
-    $hint = switch ($Kind) {
-        'ok'   { '<div class="hint">You can close this tab. RGF21 is opening on your PC.</div>' }
-        'err'  { '<div class="hint">Go back to the RGF21 window and press <b>Try again</b>.</div>' }
-        default { '' }
-    }
-    $logo = ''
-    if ($LogoB64 -and $LogoB64 -notlike '*___*') { $logo = '<img class="logo" alt="RGF21" src="data:image/png;base64,' + $LogoB64 + '">' }
-    $ver = ''; if ($AppVersion) { $ver = ' v' + (& $enc $AppVersion) }
-    '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-    '<meta name="color-scheme" content="dark"><title>' + (& $enc $Title) + ' - RGF21</title><style>' +
-    '*{box-sizing:border-box}html,body{margin:0;min-height:100%}' +
-    'body{min-height:100vh;background:#09090B radial-gradient(1000px 520px at 50% -12%,rgba(224,25,43,.30),rgba(224,25,43,.07) 55%,transparent 80%) no-repeat;color:#ECECEF;' +
-    'font:15px/1.55 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 20px}' +
-    '.card{width:100%;max-width:440px;background:rgba(18,18,21,.92);border:1px solid #26262C;border-radius:18px;padding:34px 34px 30px;text-align:center;' +
-    'box-shadow:0 30px 80px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.03)}' +
-    '.logo{width:60px;height:60px;display:block;margin:0 auto 24px;border-radius:14px;box-shadow:0 0 30px rgba(224,25,43,.35)}' +
-    '.st{width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 18px}' +
-    '.ok .st{background:rgba(34,197,94,.12);border:1px solid rgba(74,222,128,.38);color:#4ADE80;box-shadow:0 0 28px rgba(34,197,94,.18)}' +
-    '.err .st{background:rgba(224,25,43,.12);border:1px solid rgba(255,95,109,.42);color:#FF6B78;box-shadow:0 0 28px rgba(224,25,43,.2)}' +
-    '.spin{width:46px;height:46px;border-radius:50%;border:4px solid #26262C;border-top-color:#E0192B;animation:r .85s linear infinite;margin:4px auto 20px}' +
-    '@keyframes r{to{transform:rotate(360deg)}}' +
-    'h1{font:650 23px/1.25 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;margin:0 0 8px;letter-spacing:-.01em;color:#fff}' +
-    'p{margin:0;color:#A1A1AA}.hint{margin-top:22px;padding:12px 14px;border-radius:12px;background:#0F0F12;border:1px solid #222228;color:#8B8B94;font-size:13.5px}.hint b{color:#ECECEF;font-weight:600}' +
-    '.foot{margin-top:22px;font-size:12.5px;color:#6E6E78}.foot a{color:#A1A1AA;text-decoration:none}.foot a:hover{color:#fff}' +
-    '</style></head><body class="' + $Kind + '"><main class="card">' + $logo + $status +
-    '<h1>' + (& $enc $Title) + '</h1><p>' + (& $enc $Message) + '</p>' + $hint + '</main>' +
-    '<div class="foot">RGF21' + $ver + ' &#183; <a href="https://rgf21.com/privacy">Privacy</a> &#183; <a href="https://rgf21.com/support">Support</a></div>' +
-    $Script + '</body></html>'
-}
-function Send-SignInPage($Ctx, [string]$Kind, [string]$Title, [string]$Message, [string]$Script = '') {
-    $bytes = [Text.Encoding]::UTF8.GetBytes((New-SignInHtml $Kind $Title $Message $Script))
-    try {
-        $Ctx.Response.ContentType = 'text/html; charset=utf-8'
-        $Ctx.Response.Headers['Cache-Control'] = 'no-store'
-        $Ctx.Response.ContentLength64 = $bytes.Length
-        $Ctx.Response.OutputStream.Write($bytes, 0, $bytes.Length)
-        $Ctx.Response.Close()
-    } catch { }
-}
-
-$DiscordName = $null
+# 5.0.0: no sign-in. The name in the corner is the Windows user name (shown locally, never sent).
 $DiscordUser = $null
-# No network call before the window: start from the saved session. A cached Premium only counts with
-# a signed token for this PC issued in the last $PremiumGraceHours; the live check runs once the window
-# is open. A session without a recorded scope is dropped so the sign-in runs again.
-$saved = Read-DiscordSession
-if ($saved -and -not (Test-SessionScope $saved)) { $saved = $null }
-if ($saved) {
-    $script:DiscordToken = $saved.Token
-    $script:DiscordPremium = Test-PremiumGrace $saved
-    $DiscordUser = [pscustomobject]@{ id = $saved.Id; username = $saved.Username; global_name = $saved.Name; avatar = $saved.Avatar }
-    $DiscordName = Get-DiscordName $DiscordUser
-}
+$DiscordName = [string][Environment]::UserName
+if (-not $DiscordName) { $DiscordName = 'there' }
+$script:DiscordToken = $null
+$script:DiscordPremium = $true   # everything unlocked
 Set-IsPremium
 
-if (-not $DiscordName) {
-    # Sign-in window (4.3.8 design): one card that switches between Start, Waiting, Error and Done.
-    # The Discord OAuth2 flow itself (implicit grant, scope identify, 127.0.0.1 listener) is unchanged.
-    $signInXamlText = @'
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Sign in - RGF21" Width="480" SizeToContent="Height" ResizeMode="NoResize"
-        WindowStartupLocation="CenterScreen" Background="#09090B"
-        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13" Foreground="#ECECEF"
-        UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Display">
-  <Window.Resources>
-    <Style x:Key="SignBtn" TargetType="Button">
-      <Setter Property="Foreground" Value="#FFFFFF"/>
-      <Setter Property="Background" Value="#5865F2"/>
-      <Setter Property="BorderBrush" Value="#7983F5"/>
-      <Setter Property="Height" Value="48"/>
-      <Setter Property="Padding" Value="18,0"/>
-      <Setter Property="FontSize" Value="14.5"/>
-      <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="Button">
-            <Border x:Name="B" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                    BorderThickness="1" CornerRadius="10" Padding="{TemplateBinding Padding}">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="Opacity" Value="0.9"/></Trigger>
-              <Trigger Property="IsPressed" Value="True"><Setter TargetName="B" Property="Opacity" Value="0.75"/></Trigger>
-              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="B" Property="Opacity" Value="0.45"/></Trigger>
-              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="#FFFFFF"/></Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-    </Style>
-    <Style x:Key="SoftBtn" TargetType="Button" BasedOn="{StaticResource SignBtn}">
-      <Setter Property="Background" Value="#1A1A1F"/>
-      <Setter Property="BorderBrush" Value="#2E2E35"/>
-      <Setter Property="Foreground" Value="#ECECEF"/>
-      <Setter Property="Height" Value="40"/>
-      <Setter Property="FontSize" Value="13"/>
-    </Style>
-    <Style x:Key="LinkBtn" TargetType="Button">
-      <Setter Property="Foreground" Value="#A1A1AA"/>
-      <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="Button">
-            <Border Background="Transparent"><ContentPresenter/></Border>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-      <Style.Triggers>
-        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="#FFFFFF"/></Trigger>
-      </Style.Triggers>
-    </Style>
-    <Geometry x:Key="DiscordLogo">M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z</Geometry>
-  </Window.Resources>
-  <Grid x:Name="SignInRoot" Background="#09090B">
-    <Rectangle x:Name="SignInShade" IsHitTestVisible="False">
-      <Rectangle.Fill>
-        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-          <GradientStop Color="#C409090B" Offset="0"/>
-          <GradientStop Color="#E609090B" Offset="0.55"/>
-          <GradientStop Color="#F509090B" Offset="1"/>
-        </LinearGradientBrush>
-      </Rectangle.Fill>
-    </Rectangle>
-    <Rectangle IsHitTestVisible="False">
-      <Rectangle.Fill>
-        <RadialGradientBrush Center="0.5,0" GradientOrigin="0.5,0" RadiusX="0.85" RadiusY="0.5">
-          <GradientStop Color="#4DE0192B" Offset="0"/>
-          <GradientStop Color="#12E0192B" Offset="0.55"/>
-          <GradientStop Color="#00E0192B" Offset="1"/>
-        </RadialGradientBrush>
-      </Rectangle.Fill>
-    </Rectangle>
-    <StackPanel Margin="38,36,38,22">
-      <Grid HorizontalAlignment="Center">
-        <Grid.Effect><DropShadowEffect Color="#E0192B" BlurRadius="34" ShadowDepth="0" Opacity="0.5"/></Grid.Effect>
-        <Image x:Name="SignInLogo" Width="76" Height="76" RenderOptions.BitmapScalingMode="HighQuality">
-          <Image.Clip><RectangleGeometry Rect="0,0,76,76" RadiusX="18" RadiusY="18"/></Image.Clip>
-        </Image>
-      </Grid>
-      <TextBlock Text="Welcome to RGF21" HorizontalAlignment="Center" FontSize="25" FontWeight="Bold" Foreground="#FFFFFF"
-                 FontFamily="Segoe UI Variable Display, Segoe UI" Margin="0,18,0,0"/>
-      <TextBlock Text="Windows, tuned for games" HorizontalAlignment="Center" FontSize="13" Foreground="#8B8B94" Margin="0,3,0,0"/>
-
-      <Border Background="#EB121215" BorderBrush="#2A2A31" BorderThickness="1" CornerRadius="16" Padding="26,24,26,22" Margin="0,26,0,0">
-        <Border.Effect><DropShadowEffect Color="#000000" BlurRadius="40" ShadowDepth="10" Opacity="0.5"/></Border.Effect>
-        <Grid MinHeight="236">
-          <!-- Start -->
-          <StackPanel x:Name="StartPanel">
-            <TextBlock Text="Sign in to continue" FontSize="18" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-            <TextBlock Foreground="#A1A1AA" TextWrapping="Wrap" Margin="0,7,0,0" LineHeight="20"
-                       Text="RGF21 uses a free Discord sign-in to open the app and to check whether your account has Premium. You only do this once on this PC."/>
-            <Button x:Name="ConnectBtn" Style="{StaticResource SignBtn}" Margin="0,20,0,0" AutomationProperties.Name="Sign in with Discord">
-              <Button.Background>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                  <GradientStop Color="#6A75F6" Offset="0"/>
-                  <GradientStop Color="#4954D6" Offset="1"/>
-                </LinearGradientBrush>
-              </Button.Background>
-              <Button.Effect><DropShadowEffect Color="#5865F2" BlurRadius="22" ShadowDepth="0" Opacity="0.45"/></Button.Effect>
-              <StackPanel Orientation="Horizontal">
-                <Path Data="{StaticResource DiscordLogo}" Fill="#FFFFFF" Stretch="Uniform" Width="24" Height="18" VerticalAlignment="Center"/>
-                <TextBlock Text="Sign in with Discord" Margin="12,0,0,1" VerticalAlignment="Center"/>
-              </StackPanel>
-            </Button>
-            <Grid Margin="0,16,0,0">
-              <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-              <TextBlock Text="&#xE72E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Foreground="#77777F" Margin="0,2,9,0" VerticalAlignment="Top"/>
-              <StackPanel Grid.Column="1">
-                <TextBlock Foreground="#8B8B94" FontSize="12" TextWrapping="Wrap" LineHeight="17"
-                           Text="RGF21 only sees your Discord ID, username and avatar. Never your messages, servers or friends."/>
-                <Button x:Name="PrivacyBtn" Style="{StaticResource LinkBtn}" Content="Privacy policy" FontSize="12" Foreground="#FF7A85" HorizontalAlignment="Left" Margin="0,3,0,0"/>
-              </StackPanel>
-            </Grid>
-          </StackPanel>
-
-          <!-- Waiting for the browser -->
-          <StackPanel x:Name="WaitPanel" Visibility="Collapsed" VerticalAlignment="Center">
-            <Grid Width="52" Height="52" HorizontalAlignment="Center" Margin="0,4,0,0">
-              <Ellipse Stroke="#26262C" StrokeThickness="4.5"/>
-              <Path x:Name="SpinArc" Data="M 26,2.25 A 23.75,23.75 0 0 1 49.75,26" Stroke="#E0192B" StrokeThickness="4.5"
-                    StrokeStartLineCap="Round" StrokeEndLineCap="Round" RenderTransformOrigin="0.5,0.5">
-                <Path.RenderTransform><RotateTransform Angle="0"/></Path.RenderTransform>
-              </Path>
-            </Grid>
-            <TextBlock Text="Waiting for Discord" FontSize="18" FontWeight="SemiBold" Foreground="#FFFFFF" HorizontalAlignment="Center" Margin="0,16,0,0"/>
-            <TextBlock Foreground="#A1A1AA" TextWrapping="Wrap" TextAlignment="Center" Margin="0,6,0,0" LineHeight="20"
-                       Text="Approve RGF21 in the browser tab that just opened. This window continues by itself."/>
-            <Grid Margin="0,20,0,0">
-              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-              <Button x:Name="ReopenBtn" Style="{StaticResource SoftBtn}">
-                <StackPanel Orientation="Horizontal">
-                  <TextBlock Text="&#xE8A7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center" Margin="0,1,8,0"/>
-                  <TextBlock Text="Open browser again" VerticalAlignment="Center"/>
-                </StackPanel>
-              </Button>
-              <Button x:Name="CancelBtn" Grid.Column="2" Style="{StaticResource SoftBtn}" Content="Cancel" Background="Transparent"/>
-            </Grid>
-          </StackPanel>
-
-          <!-- Something went wrong -->
-          <StackPanel x:Name="ErrorPanel" Visibility="Collapsed" VerticalAlignment="Center">
-            <Border Width="52" Height="52" CornerRadius="26" Background="#1FE0192B" BorderBrush="#6BFF5F6D" BorderThickness="1" HorizontalAlignment="Center">
-              <TextBlock Text="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="18" Foreground="#FF6B78" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
-            <TextBlock x:Name="ErrTitle" Text="Sign-in didn't finish" FontSize="18" FontWeight="SemiBold" Foreground="#FFFFFF" HorizontalAlignment="Center" Margin="0,16,0,0"/>
-            <TextBlock x:Name="StatusText" Foreground="#A1A1AA" TextWrapping="Wrap" TextAlignment="Center" Margin="0,6,0,0" LineHeight="20"/>
-            <Button x:Name="RetryBtn" Style="{StaticResource SignBtn}" Margin="0,20,0,0">
-              <Button.Background>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                  <GradientStop Color="#6A75F6" Offset="0"/>
-                  <GradientStop Color="#4954D6" Offset="1"/>
-                </LinearGradientBrush>
-              </Button.Background>
-              <StackPanel Orientation="Horizontal">
-                <Path Data="{StaticResource DiscordLogo}" Fill="#FFFFFF" Stretch="Uniform" Width="24" Height="18" VerticalAlignment="Center"/>
-                <TextBlock Text="Try again" Margin="12,0,0,1" VerticalAlignment="Center"/>
-              </StackPanel>
-            </Button>
-          </StackPanel>
-
-          <!-- Signed in -->
-          <StackPanel x:Name="DonePanel" Visibility="Collapsed" VerticalAlignment="Center">
-            <Border Width="52" Height="52" CornerRadius="26" Background="#1F22C55E" BorderBrush="#614ADE80" BorderThickness="1" HorizontalAlignment="Center">
-              <TextBlock Text="&#xE73E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="20" Foreground="#4ADE80" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
-            <TextBlock x:Name="DoneTitle" Text="You're signed in" FontSize="18" FontWeight="SemiBold" Foreground="#FFFFFF" HorizontalAlignment="Center" Margin="0,16,0,0"/>
-            <TextBlock Text="Opening RGF21..." Foreground="#A1A1AA" HorizontalAlignment="Center" Margin="0,6,0,4"/>
-          </StackPanel>
-        </Grid>
-      </Border>
-
-      <Grid Margin="2,18,2,0">
-        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-        <TextBlock x:Name="SignInVersion" Foreground="#5E5E68" FontSize="12" VerticalAlignment="Center"/>
-        <StackPanel Grid.Column="1" Orientation="Horizontal">
-          <Button x:Name="SupportBtn" Style="{StaticResource LinkBtn}" Content="Support" FontSize="12"/>
-          <TextBlock Text="&#183;" Foreground="#4A4A52" Margin="8,0" FontSize="12"/>
-          <Button x:Name="SiteLinkBtn" Style="{StaticResource LinkBtn}" Content="rgf21.com" FontSize="12"/>
-          <TextBlock Text="&#183;" Foreground="#4A4A52" Margin="8,0" FontSize="12"/>
-          <Button x:Name="QuitBtn" Style="{StaticResource LinkBtn}" Content="Quit" FontSize="12"/>
-        </StackPanel>
-      </Grid>
-    </StackPanel>
-  </Grid>
-</Window>
-'@
-    [xml]$signInXaml = $signInXamlText
-    $signIn = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $signInXaml))
-    if ($AppIcon) { $signIn.Icon = $AppIcon }
-    try { $sl = $signIn.FindName('SignInLogo'); if ($sl) { $sl.Source = New-LogoImage 76 } } catch { }
-    try {
-        $sr = $signIn.FindName('SignInRoot')
-        if ($sr) { Set-AppBackground $sr 'Background' 1.0 'Right' }
-    } catch { }
-    Set-Translated $signIn
-    $ConnectBtn = $signIn.FindName('ConnectBtn')
-    $SignInStatus = $signIn.FindName('StatusText')
-    $signInPanels = @{ start = $signIn.FindName('StartPanel'); wait = $signIn.FindName('WaitPanel'); error = $signIn.FindName('ErrorPanel'); done = $signIn.FindName('DonePanel') }
-    $signInSpin = $signIn.FindName('SpinArc').RenderTransform
-    $signIn.FindName('SignInVersion').Text = "RGF21 v$AppVersion"
-    $openUrl = { param($u) try { Start-Process $u } catch { } }
-    $signIn.FindName('PrivacyBtn').Add_Click({ & $openUrl 'https://rgf21.com/privacy' })
-    $signIn.FindName('SupportBtn').Add_Click({ & $openUrl 'https://rgf21.com/support' })
-    $signIn.FindName('SiteLinkBtn').Add_Click({ & $openUrl 'https://rgf21.com' })
-    $signIn.FindName('QuitBtn').Add_Click({ $signIn.Close() })
-    $signIn.Add_SourceInitialized({
-        try {
-            $on = 1
-            [void][Cali.Dwm]::DwmSetWindowAttribute((New-Object Windows.Interop.WindowInteropHelper $signIn).Handle, 20, [ref]$on, 4)
-        } catch { }
-    })
-
-    # start | wait | error | done. The error text goes in StatusText (kept name), its title in ErrTitle.
-    $setSignInState = {
-        param([string]$State, [string]$Title = '', [string]$Text = '')
-        foreach ($k in @($signInPanels.Keys)) { $signInPanels[$k].Visibility = $(if ($k -eq $State) { 'Visible' } else { 'Collapsed' }) }
-        if ($State -eq 'wait') {
-            $spin = New-Object Windows.Media.Animation.DoubleAnimation ([double]0), ([double]360), (New-Object Windows.Duration ([TimeSpan]::FromMilliseconds(900)))
-            $spin.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever
-            $signInSpin.BeginAnimation([Windows.Media.RotateTransform]::AngleProperty, $spin)
-        } else { $signInSpin.BeginAnimation([Windows.Media.RotateTransform]::AngleProperty, $null) }
-        if ($State -eq 'error') {
-            if (-not $Title) { $Title = "Sign-in didn't finish" }
-            $signIn.FindName('ErrTitle').Text = $Title
-            $SignInStatus.Text = $Text
-        }
-        if ($State -eq 'done' -and $Title) { $signIn.FindName('DoneTitle').Text = $Title }
-    }
-
-    $auth = @{ Listener = $null; Next = $null; State = $null; Name = $null; Url = $null }
-    $authPoll = New-Object Windows.Threading.DispatcherTimer
-    $authPoll.Interval = [TimeSpan]::FromMilliseconds(200)
-    $stopAuth = {
-        $authPoll.Stop()
-        if ($auth.Listener) { try { $auth.Listener.Close() } catch { } }
-        $auth.Listener = $null
-        $auth.Next = $null
-        $ConnectBtn.IsEnabled = $true
-    }
-
-    $startAuth = {
-        if (-not $DiscordClientId) {
-            & $setSignInState 'error' 'Sign-in is not set up' 'This copy of RGF21 has no Discord app configured. Download RGF21 again from rgf21.com.'
-            return
-        }
-        try {
-            & $stopAuth
-            $auth.State = [Guid]::NewGuid().ToString('N')
-            $listener = New-Object Net.HttpListener
-            $listener.Prefixes.Add("http://127.0.0.1:$DiscordPort/")
-            $listener.Start()
-            $auth.Listener = $listener
-            $auth.Next = $listener.GetContextAsync()
-            $scope = 'identify'   # the bot reads who you are with it (GET /users/@me) - nothing else
-            $authUrl = 'https://discord.com/oauth2/authorize?client_id={0}&response_type=token&scope={3}&prompt=none&redirect_uri={1}&state={2}' -f $DiscordClientId, [Uri]::EscapeDataString($DiscordRedirect), $auth.State, [Uri]::EscapeDataString($scope)
-            $auth.Scope = $scope
-            $auth.Url = $authUrl
-            Start-Process $authUrl
-            $ConnectBtn.IsEnabled = $false
-            & $setSignInState 'wait'
-            $authPoll.Start()
-        } catch {
-            & $stopAuth
-            & $setSignInState 'error' "Couldn't start the sign-in" "RGF21 couldn't open the sign-in. Close other copies of RGF21 and try again. ($($_.Exception.Message))"
-        }
-    }
-    $ConnectBtn.Add_Click($startAuth)
-    $signIn.FindName('RetryBtn').Add_Click($startAuth)
-    $signIn.FindName('ReopenBtn').Add_Click({ if ($auth.Url) { & $openUrl $auth.Url } })
-    $signIn.FindName('CancelBtn').Add_Click({ & $stopAuth; & $setSignInState 'start' })
-
-    # Discord sends the token after a # in the address, which browsers never send to a server,
-    # so /callback hands back a page that forwards it to /token as a normal query string.
-    $authPoll.Add_Tick({
-        if (-not $auth.Next -or -not $auth.Next.IsCompleted) { return }
-        if ($auth.Next.IsFaulted) { & $stopAuth; & $setSignInState 'error' '' 'The connection with your browser was lost. Press Try again.'; return }
-        $ctx = $auth.Next.Result
-        $auth.Next = $auth.Listener.GetContextAsync()
-        $q = $ctx.Request.QueryString
-        switch ($ctx.Request.Url.AbsolutePath) {
-            '/callback' {
-                Send-SignInPage $ctx 'wait' 'Signing you in' 'Hold on a second while RGF21 finishes connecting your Discord account.' "<script>var p=location.hash.slice(1)||location.search.slice(1);location.replace('/token?'+p);</script>"
-            }
-            '/token' {
-                if ($q['state'] -ne $auth.State) { Send-SignInPage $ctx 'err' 'This sign-in link expired' 'It belongs to an older sign-in attempt, so nothing was shared.'; return }
-                if ($q['error'] -or -not $q['access_token']) {
-                    Send-SignInPage $ctx 'err' 'Sign-in cancelled' 'Discord did not connect, so nothing was shared with RGF21.'
-                    & $stopAuth
-                    & $setSignInState 'error' 'Sign-in cancelled' 'Discord did not give access, so nothing was shared. Press Try again when you are ready.'
-                    return
-                }
-                try {
-                    $user = Get-DiscordUser $q['access_token']
-                    $expires = 604800; if ($q['expires_in']) { $expires = [int]$q['expires_in'] }
-                    $prem = $false   # Premium is checked with the bot in the background right after the window opens (Start-PremiumCheck)
-                    $granted = [string]$q['scope']; if (-not $granted) { $granted = [string]$auth.Scope }
-                    Save-DiscordSession $q['access_token'] $expires $user $prem '' $granted
-                    $auth.User = $user
-                    $auth.Name = Get-DiscordName $user
-                    $auth.Token = $q['access_token']
-                    $auth.Premium = $prem
-                    Send-SignInPage $ctx 'ok' "You're signed in" "Signed in to RGF21 as $($auth.Name)."
-                    & $stopAuth
-                    & $setSignInState 'done' "Signed in as $($auth.Name)"
-                    try { $signIn.Activate() | Out-Null } catch { }
-                    $closeSoon = New-Object Windows.Threading.DispatcherTimer
-                    $closeSoon.Interval = [TimeSpan]::FromMilliseconds(900)
-                    $closeSoon.Add_Tick({ $this.Stop(); $signIn.Close() })
-                    $closeSoon.Start()
-                } catch {
-                    Send-SignInPage $ctx 'err' "Couldn't reach Discord" 'Something went wrong reading your Discord account.'
-                    & $stopAuth
-                    & $setSignInState 'error' "Couldn't reach Discord" "Check your internet connection, then press Try again. ($($_.Exception.Message))"
-                }
-            }
-            default { $ctx.Response.StatusCode = 404; $ctx.Response.Close() }
-        }
-    })
-    $signIn.Add_Closed({ & $stopAuth })
-
-    [void]$signIn.ShowDialog()
-    if (-not $auth.Name) { return }
-    $DiscordName = $auth.Name
-    $DiscordUser = $auth.User
-    $script:DiscordToken = $auth.Token
-    $script:DiscordPremium = [bool]$auth.Premium
-    Set-IsPremium
-}
-
-# --- Free pack (4.3.9): the free tweaks and tools come from the server too ---------------------------
-# Like the Premium pack, the free tweak table, the one-click installs, the NVIDIA driver installer,
-# the connection test, the health checks and the benchmark are not in this file. After Discord sign-in
-# the app asks POST $FreePackUrl with the Discord token and this PC's hashed id; the server checks the
-# token with Discord, signs the pack with RGF21's key and encrypts it to an RSA key made for this one
-# request. It is verified (signature, this PC, this Discord account) and kept in memory only.
-# What stays here: the window, sign-in, the pack loader and the undo core (exact originals, restore
-# points and an encrypted revert-only list), so RGF21's changes can be undone even offline.
+# --- Bundled packs (5.0.0) ---------------------------------------------------------------------------
+# The free pack (free tweaks, installs, NVIDIA driver installer, connection test, health checks,
+# benchmark) and the former Premium pack used to come from a server. They are now plain files in
+# packs/ and build/build.py embeds them below as base64, so the released rgf21.cmd works offline.
+# Running app/rgf21.cmd straight from a checkout reads ../packs/ instead.
 $script:FreePack = $null
 $script:EngineText = $Engine.ToString()
 $undoCacheFile = Join-Path $DataDir 'undo-cache.dat'
 
-# Checks the decrypted answer: RGF21's signature over the pack, then that it is for this PC and account.
-function Open-FreePack([string]$Plain) {
-    $outer = $Plain | ConvertFrom-Json
-    $p = [string]$outer.p; $sig = [Convert]::FromBase64String([string]$outer.s)
-    $rsa = New-Object System.Security.Cryptography.RSACryptoServiceProvider
-    try {
-        $rsa.FromXmlString($PremiumTokenPublicKey)
-        if (-not $rsa.VerifyData([Text.Encoding]::UTF8.GetBytes($p), 'SHA256', $sig)) { throw 'signature' }
-    } finally { $rsa.Clear() }
-    $m = $p | ConvertFrom-Json
-    if ([int]$m.v -ne 1 -or [string]$m.kind -ne 'free') { throw 'format' }
-    if ([string]$m.h -ne (Get-Hwid)) { throw 'pc' }
-    if ($DiscordUser -and $DiscordUser.id -and [string]$m.d -ne [string]$DiscordUser.id) { throw 'account' }
-    @{ Engine = [string]$m.engine; UiBench = [string]$m.uiBench; UiNet = [string]$m.uiNet; Version = [string]$m.packVersion; FetchId = [string]$m.fetchId }
+# @@RGF21-PACKS@@
+function Get-PackText([string]$Key, [string]$RelPath) {
+    if ($script:LocalPackData -and $script:LocalPackData[$Key]) {
+        return [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([string]$script:LocalPackData[$Key]))
+    }
+    $root = $null
+    try { $root = [IO.Path]::GetDirectoryName([IO.Path]::GetDirectoryName($SelfPath)) } catch { }
+    if ($root) {
+        $f = [IO.Path]::Combine($root, 'packs', $RelPath.Replace('\', [string][IO.Path]::DirectorySeparatorChar))
+        if ([IO.File]::Exists($f)) { return [IO.File]::ReadAllText($f) }
+    }
+    throw "packs\$RelPath is missing. Download rgf21.cmd from $ProjectReleases, or run app\rgf21.cmd from a full checkout."
+}
+function Get-LocalFreePack {
+    @{ Engine = (Get-PackText 'FreeEngine' 'free\engine.ps1'); UiBench = (Get-PackText 'FreeUiBench' 'free\ui-bench.ps1'); UiNet = (Get-PackText 'FreeUiNet' 'free\ui-net.ps1'); Version = $AppVersion; FetchId = 'local' }
+}
+function Get-LocalPremiumPack {
+    $tw = Get-PackText 'PremiumTweaks' 'premium\tweaks.json'
+    if ($tw.TrimStart().StartsWith('[')) { $tw = '{"tweaks":' + $tw + '}' }
+    [pscustomobject]@{ engine = (Get-PackText 'PremiumEngine' 'premium\engine.ps1'); ui = (Get-PackText 'PremiumUi' 'premium\ui.ps1'); tweaks = $tw; exp = [long]4102444800; fetchId = 'local'; packVersion = $AppVersion }
 }
 
 # --- Revert-only cache for offline undo ------------------------------------------------------------
@@ -3144,231 +2280,11 @@ function Read-UndoCache {
     } catch { $null }
 }
 
-# --- The loading window (and the offline screen) ---------------------------------------------------
-function Show-FreePackLoader {
-    # 4.4.3: the download starts before the loading window is built (on a runspace opened at start),
-    # and when the answer is there within about half a second the loading window is skipped.
-    $st = @{ Fetch = $null; Undo = $null; Relogin = $false; Early = $null; Shown = $false }
-    $st.Fetch = Start-SecureFetch $FreePackUrl '' @{ accessToken = $script:DiscordToken; app = $AppVersion } {
-        param($r)
-        $st.Fetch = $null
-        if ($st.Shown) { & $st.OnResult $r } else { $st.Early = $r }
-    } (Use-SpareRunspace $script:SpareFetchRs)
-    $script:SpareFetchRs = $null
-    if ($st.Fetch.Handle.AsyncWaitHandle.WaitOne(600)) { Complete-SecureFetch $st.Fetch }
-    if ($st.Early -and $st.Early.State -eq 'ok') {
-        try { $script:FreePack = Open-FreePack ([string]$st.Early.Plain); return } catch { }   # a failed check shows its error in the window below
-    }
-    $loaderXamlText = @'
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="RGF21" Width="460" SizeToContent="Height" ResizeMode="NoResize"
-        WindowStartupLocation="CenterScreen" Background="#09090B"
-        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13" Foreground="#ECECEF"
-        UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Display">
-  <Window.Resources>
-    <Style x:Key="MainBtn" TargetType="Button">
-      <Setter Property="Foreground" Value="#FFFFFF"/>
-      <Setter Property="BorderBrush" Value="#F0465A"/>
-      <Setter Property="Height" Value="44"/>
-      <Setter Property="FontSize" Value="14"/>
-      <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-      <Setter Property="Background">
-        <Setter.Value>
-          <LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#EA2536" Offset="0"/><GradientStop Color="#C3111F" Offset="1"/></LinearGradientBrush>
-        </Setter.Value>
-      </Setter>
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="Button">
-            <Border x:Name="B" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="16,0">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="Opacity" Value="0.9"/></Trigger>
-              <Trigger Property="IsPressed" Value="True"><Setter TargetName="B" Property="Opacity" Value="0.75"/></Trigger>
-              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="B" Property="Opacity" Value="0.45"/></Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-    </Style>
-    <Style x:Key="SoftBtn" TargetType="Button" BasedOn="{StaticResource MainBtn}">
-      <Setter Property="Background" Value="#1A1A1F"/>
-      <Setter Property="BorderBrush" Value="#2E2E35"/>
-      <Setter Property="Height" Value="40"/>
-      <Setter Property="FontSize" Value="13"/>
-    </Style>
-    <Style x:Key="LinkBtn" TargetType="Button">
-      <Setter Property="Foreground" Value="#A1A1AA"/>
-      <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter/></Border></ControlTemplate>
-        </Setter.Value>
-      </Setter>
-      <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="#FFFFFF"/></Trigger></Style.Triggers>
-    </Style>
-  </Window.Resources>
-  <Grid Background="#09090B">
-    <Rectangle IsHitTestVisible="False">
-      <Rectangle.Fill>
-        <RadialGradientBrush Center="0.5,0" GradientOrigin="0.5,0" RadiusX="0.85" RadiusY="0.55">
-          <GradientStop Color="#40E0192B" Offset="0"/><GradientStop Color="#10E0192B" Offset="0.55"/><GradientStop Color="#00E0192B" Offset="1"/>
-        </RadialGradientBrush>
-      </Rectangle.Fill>
-    </Rectangle>
-    <StackPanel Margin="36,34,36,22">
-      <Grid HorizontalAlignment="Center">
-        <Grid.Effect><DropShadowEffect Color="#E0192B" BlurRadius="30" ShadowDepth="0" Opacity="0.5"/></Grid.Effect>
-        <Image x:Name="LoaderLogo" Width="64" Height="64" RenderOptions.BitmapScalingMode="HighQuality">
-          <Image.Clip><RectangleGeometry Rect="0,0,64,64" RadiusX="15" RadiusY="15"/></Image.Clip>
-        </Image>
-      </Grid>
-      <Border Background="#EB121215" BorderBrush="#2A2A31" BorderThickness="1" CornerRadius="16" Padding="24,22" Margin="0,22,0,0">
-        <StackPanel>
-          <Grid x:Name="SpinBox" Width="44" Height="44" HorizontalAlignment="Center" Margin="0,2,0,14">
-            <Ellipse Stroke="#26262C" StrokeThickness="4"/>
-            <Path x:Name="SpinArc" Data="M 22,2 A 20,20 0 0 1 42,22" Stroke="#E0192B" StrokeThickness="4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" RenderTransformOrigin="0.5,0.5">
-              <Path.RenderTransform><RotateTransform Angle="0"/></Path.RenderTransform>
-            </Path>
-          </Grid>
-          <Border x:Name="IconBox" Width="48" Height="48" CornerRadius="24" HorizontalAlignment="Center" Margin="0,0,0,14" BorderThickness="1" Visibility="Collapsed">
-            <TextBlock x:Name="IconGlyph" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-          </Border>
-          <TextBlock x:Name="LoaderTitle" Text="Loading RGF21" FontSize="18" FontWeight="SemiBold" Foreground="#FFFFFF" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
-          <TextBlock x:Name="LoaderText" Text="Getting your tweaks from rgf21.com..." Foreground="#A1A1AA" TextWrapping="Wrap" TextAlignment="Center" Margin="0,6,0,0" LineHeight="20"/>
-          <StackPanel x:Name="Actions" Visibility="Collapsed" Margin="0,18,0,0">
-            <Button x:Name="RetryBtn" Style="{StaticResource MainBtn}" Content="Try again"/>
-            <Button x:Name="UndoBtn" Style="{StaticResource SoftBtn}" Content="Undo RGF21 changes (works offline)" Margin="0,10,0,0"/>
-          </StackPanel>
-        </StackPanel>
-      </Border>
-      <Grid Margin="2,16,2,0">
-        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-        <TextBlock x:Name="LoaderVersion" Foreground="#5E5E68" FontSize="12" VerticalAlignment="Center"/>
-        <StackPanel Grid.Column="1" Orientation="Horizontal">
-          <Button x:Name="RestoreLink" Style="{StaticResource LinkBtn}" Content="System Restore" FontSize="12"/>
-          <TextBlock Text="&#183;" Foreground="#4A4A52" Margin="8,0" FontSize="12"/>
-          <Button x:Name="StatusLink" Style="{StaticResource LinkBtn}" Content="Support" FontSize="12"/>
-          <TextBlock Text="&#183;" Foreground="#4A4A52" Margin="8,0" FontSize="12"/>
-          <Button x:Name="QuitLink" Style="{StaticResource LinkBtn}" Content="Quit" FontSize="12"/>
-        </StackPanel>
-      </Grid>
-    </StackPanel>
-  </Grid>
-</Window>
-'@
-    $w = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader ([xml]$loaderXamlText)))
-    if ($AppIcon) { $w.Icon = $AppIcon }
-    try { $w.FindName('LoaderLogo').Source = New-LogoImage 64 } catch { }
-    $w.Add_SourceInitialized({ try { $on = 1; [void][Cali.Dwm]::DwmSetWindowAttribute((New-Object Windows.Interop.WindowInteropHelper $w).Handle, 20, [ref]$on, 4) } catch { } })
-    $ui = @{}
-    foreach ($n in 'SpinBox', 'SpinArc', 'IconBox', 'IconGlyph', 'LoaderTitle', 'LoaderText', 'Actions', 'RetryBtn', 'UndoBtn', 'LoaderVersion', 'RestoreLink', 'StatusLink', 'QuitLink') { $ui[$n] = $w.FindName($n) }
-    $ui.LoaderVersion.Text = "RGF21 v$AppVersion"
-    $spin = New-Object Windows.Media.Animation.DoubleAnimation ([double]0), ([double]360), (New-Object Windows.Duration ([TimeSpan]::FromMilliseconds(900)))
-    $spin.RepeatBehavior = [Windows.Media.Animation.RepeatBehavior]::Forever
-    $show = {
-        param([string]$Mode, [string]$Title, [string]$Text)
-        $busy = ($Mode -eq 'busy')
-        $ui.SpinBox.Visibility = $(if ($busy) { 'Visible' } else { 'Collapsed' })
-        if ($busy) { $ui.SpinArc.RenderTransform.BeginAnimation([Windows.Media.RotateTransform]::AngleProperty, $spin) }
-        else { $ui.SpinArc.RenderTransform.BeginAnimation([Windows.Media.RotateTransform]::AngleProperty, $null) }
-        $ui.IconBox.Visibility = $(if ($busy) { 'Collapsed' } else { 'Visible' })
-        if ($Mode -eq 'ok') { $ui.IconBox.Background = Brush2 '#1F22C55E'; $ui.IconBox.BorderBrush = Brush2 '#614ADE80'; $ui.IconGlyph.Text = [string][char]0xE73E; $ui.IconGlyph.Foreground = Brush2 '#4ADE80' }
-        else { $ui.IconBox.Background = Brush2 '#1FE0192B'; $ui.IconBox.BorderBrush = Brush2 '#6BFF5F6D'; $ui.IconGlyph.Text = [string][char]0xE783; $ui.IconGlyph.Foreground = Brush2 '#FF6B78' }
-        $ui.LoaderTitle.Text = $Title; $ui.LoaderText.Text = $Text
-        $ui.Actions.Visibility = $(if ($busy) { 'Collapsed' } else { 'Visible' })
-    }
-    # What to do with the answer (4.4.3: also used for an answer that came before the window).
-    $st.OnResult = {
-        param($r)
-        if ($r.State -eq 'ok') {
-            try { $script:FreePack = Open-FreePack ([string]$r.Plain); $w.Close(); return }
-            catch { Send-BugReport 'Free pack' 'security check' $_.Exception.Message $_.ScriptStackTrace; & $show 'error' 'Security check failed' "The download from rgf21.com didn't pass RGF21's security check, so it wasn't used. Try again in a moment; if it keeps happening, get help in our Discord."; return }
-        }
-        $st.Relogin = ($r.State -eq 'denied' -and @('invalid_token', 'no_token') -contains [string]$r.Error)
-        $ui.RetryBtn.Content = $(if ($st.Relogin) { 'Sign in again' } else { 'Try again' })
-        switch ($r.State) {
-            'offline' { & $show 'error' "Can't reach RGF21" 'RGF21 loads its tweaks from rgf21.com each time it starts, so it needs an internet connection. Check your connection, then try again.' }
-            'limited' { & $show 'error' 'Too many tries' 'RGF21 was opened too often in a short time. Wait a minute, then try again.' }
-            'denied'  { if ($st.Relogin) { & $show 'error' 'Sign in again' 'Your Discord sign-in has run out or was removed. Sign in again to keep using RGF21.' }
-                        else { & $show 'error' "RGF21 couldn't load" "The server refused this PC ($($r.Error)). Try again, or get help in our Discord." } }
-            default   { Send-BugReport 'Free pack' 'download' ("Server error {0} {1}" -f $r.Code, $r.Error); & $show 'error' "RGF21 couldn't load" "Something went wrong on our side ($($r.Code) $($r.Error)). Try again in a moment." }
-        }
-    }
-    $startFetch = {
-        & $show 'busy' 'Loading RGF21' 'Getting your tweaks from rgf21.com...'
-        $st.Fetch = Start-SecureFetch $FreePackUrl '' @{ accessToken = $script:DiscordToken; app = $AppVersion } {
-            param($r)
-            $st.Fetch = $null
-            & $st.OnResult $r
-        }
-    }
-    $ui.RetryBtn.Add_Click({
-        if ($st.Relogin) {
-            Remove-Item -LiteralPath $discordSessionFile -Force -ErrorAction SilentlyContinue
-            try { if ($SelfPath -and (Test-Path -LiteralPath $SelfPath)) { Start-Process -FilePath $SelfPath } } catch { }
-            $w.Close(); return
-        }
-        & $startFetch
-    })
-    $ui.UndoBtn.Add_Click({
-        $cache = Read-UndoCache
-        if (-not $cache -and -not (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'cali tweaks\originals.json'))) {
-            & $show 'error' 'Nothing to undo' 'This PC has no RGF21 changes saved to undo. You can also use System Restore below.'
-            return
-        }
-        if (-not $cache) { $cache = '{"v":1,"items":[]}' }
-        & $show 'busy' 'Undoing RGF21 changes' 'Making a restore point first, then turning RGF21 changes off...'
-        $us = [hashtable]::Synchronized(@{})
-        $us.Log = New-Object 'System.Collections.Concurrent.ConcurrentQueue[string]'
-        $us.After = [hashtable]::Synchronized(@{}); $us.Failed = [Collections.ArrayList]::Synchronized((New-Object Collections.ArrayList))
-        $us.State = @{}; $us.Rec = @{}; $us.Details = @{}; $us.Install = @{}
-        $us.Ok = 0; $us.Total = 0; $us.Current = 0; $us.Phase = ''; $us.CurrentName = ''; $us.Done = $false
-        $rs = [runspacefactory]::CreateRunspace(); $rs.ApartmentState = 'STA'; $rs.Open()
-        $rs.SessionStateProxy.SetVariable('sync', $us)
-        $ps = [powershell]::Create(); $ps.Runspace = $rs
-        [void]$ps.AddScript($JobScript.ToString()).AddArgument($Engine.ToString()).AddArgument('action').AddArgument(@{}).AddArgument($false).AddArgument('offline-undo').AddArgument(@{}).AddArgument([string[]]@()).AddArgument('').AddArgument('').AddArgument([string]$cache)
-        $st.Undo = @{ PS = $ps; RS = $rs; H = $ps.BeginInvoke(); Sync = $us }
-        $t = New-Object Windows.Threading.DispatcherTimer
-        $t.Interval = [TimeSpan]::FromMilliseconds(250)
-        $t.Add_Tick({
-            param($s)
-            $u = $st.Undo
-            if ($u.Sync.CurrentName) { $ui.LoaderText.Text = 'Turning off: ' + $u.Sync.CurrentName }
-            if (-not $u.H.IsCompleted) { return }
-            $s.Stop()
-            try { [void]$u.PS.EndInvoke($u.H) } catch { }
-            $u.PS.Dispose(); $u.RS.Dispose()
-            $fails = @($u.Sync.Failed).Count
-            $msg = '{0} change(s) turned off. Restart your PC to finish.' -f [int]$u.Sync.Ok
-            if ($fails) { $msg += " $fails couldn't be undone; System Restore can roll back the rest." }
-            & $show 'ok' 'RGF21 changes undone' $msg
-            $ui.UndoBtn.IsEnabled = $false
-        })
-        $t.Start()
-    })
-    $ui.RestoreLink.Add_Click({ try { Start-Process "$env:SystemRoot\System32\rstrui.exe" } catch { } })
-    $ui.StatusLink.Add_Click({ try { Start-Process 'https://rgf21.com/support' } catch { } })
-    $ui.QuitLink.Add_Click({ $w.Close() })
-    $w.Add_ContentRendered({
-        $st.Shown = $true
-        if ($st.Early) { $r = $st.Early; $st.Early = $null; & $st.OnResult $r }
-        elseif (-not $st.Fetch) { & $startFetch }
-    })
-    & $show 'busy' 'Loading RGF21' 'Getting your tweaks from rgf21.com...'
-    [void]$w.ShowDialog()
-}
+
 function Brush2([string]$Hex) { [Windows.Media.BrushConverter]::new().ConvertFromString($Hex) }
 
-if (-not $FreePackUrl) { [void][Windows.MessageBox]::Show('This copy of RGF21 has no server address. Download it again from rgf21.com.', 'RGF21'); return }
-Start-PremiumCheck -Early   # 4.4.3: ask the bot about Premium while the tweaks download (answer used once the window is up)
-Show-FreePackLoader
-if (-not $script:FreePack) { return }   # quit, offline or signed out: the main window never opens without the pack
+try { $script:FreePack = Get-LocalFreePack }
+catch { [void][Windows.MessageBox]::Show("RGF21 couldn't load its tweaks: $($_.Exception.Message)", 'RGF21'); return }
 $script:EngineText = $Engine.ToString() + "`n" + $script:FreePack.Engine
 # 4.4.3: the app's own engine is already parsed ($Engine): only the free pack's code is parsed here.
 . $Engine
@@ -3428,7 +2344,7 @@ $Pages = @(
     @{ Id = 'Restore';        Type = 'restore';     Glyph = 0xE81C; Title = 'Restore points';            Tab = 'More';         Pill = 'Restore';         Premium = $true; Desc = 'Put Windows back the way it was at an earlier point. Restoring undoes settings, drivers and programs changed since then and restarts your PC; your own files are not touched.' }
     @{ Id = 'Tools';          Type = 'tools';       Glyph = 0xE90F; Title = 'Tools';                     Tab = 'More';         Pill = 'Tools';           Premium = $true; Desc = 'One-click maintenance, restore points and profiles.' }
     @{ Id = 'Settings';       Type = 'settings';    Glyph = 0xE713; Title = 'Settings';                  Tab = 'More';         Pill = 'Settings';        Desc = 'App settings: automatic bug reports and privacy.' }
-    @{ Id = 'Activate';       Type = 'activate';    Glyph = 0xE785; Title = 'Premium';                   Tab = 'More';         Pill = 'Premium';         Desc = 'Unlock every page: Premium turns on automatically when your Discord account has it, or enter a license key. Check your status here.' }
+    @{ Id = 'Activate';       Type = 'activate';    Glyph = 0xE785; Title = 'Open source';               Tab = 'More';         Pill = 'Free';            Desc = 'RGF21 is free and open source (GPL-3.0). Source code, new versions and bug reports are on GitHub.' }
 )
 # Game Profiles (the old Fortnite page) always shows: it lists the supported games installed here.
 $Pages = @($Pages | Where-Object { $_.Type -ne 'laptoppower' -or $IsLaptop })
@@ -3470,8 +2386,6 @@ $ToolList = @(
        Desc = 'Re-read every setting and run the health checks again.' }
     @{ Glyph = 0xE8B7; Title = 'Open activity log'; Button = 'Open'; Ui = 'open-log'
        Desc = 'Everything this app has changed, with dates and times.' }
-    @{ Glyph = 0xE8BD; Title = 'Disconnect Discord'; Button = 'Disconnect'; Ui = 'discord-signout'
-       Desc = 'Forget your Discord sign-in on this PC. The app closes, and you connect again next time you open it.' }
 )
 
 $xamlText = @'
@@ -4040,7 +2954,7 @@ $xamlText = @'
                   </Grid>
                 </StackPanel>
               </Border>
-              <!-- Discord account that is signed in (4.2.2: the restore point switch moved to the Apply bar) -->
+              <!-- 5.0.0: Windows user name (no accounts) -->
               <Border Background="#131316" BorderBrush="#222228" BorderThickness="1" CornerRadius="12" Padding="10,9">
                 <Grid>
                   <Grid.ColumnDefinitions>
@@ -4073,21 +2987,21 @@ $xamlText = @'
                   <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <Button x:Name="SupportBtn" Style="{StaticResource GhostBtn}" Height="30" Padding="6,0" Margin="0,0,4,0"
-                        ToolTip="Get help from staff: opens #open-a-ticket in our Discord">
+                        ToolTip="Get help: opens RGF21 issues on GitHub">
                   <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE8F2;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
                     <TextBlock Text="Support" Margin="7,0,0,0" FontSize="12" VerticalAlignment="Center"/>
                   </StackPanel>
                 </Button>
                 <Button x:Name="SiteBtn" Grid.Column="1" Style="{StaticResource GhostBtn}" Height="30" Padding="6,0" Margin="0,0,4,0"
-                        ToolTip="Open rgf21.com: your account, billing and downloads">
+                        ToolTip="Open RGF21 on GitHub: source code, releases and issues">
                   <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE774;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
-                    <TextBlock Text="rgf21.com" Margin="7,0,0,0" FontSize="12" VerticalAlignment="Center"/>
+                    <TextBlock Text="GitHub" Margin="7,0,0,0" FontSize="12" VerticalAlignment="Center"/>
                   </StackPanel>
                 </Button>
                 <Button x:Name="ReportBtn" Grid.Column="2" Style="{StaticResource GhostBtn}" Width="30" Height="30" Padding="0"
-                        ToolTip="Save a support report to attach to your ticket (your name, PC name and IP address are removed)"
+                        ToolTip="Save a support report to attach to a GitHub issue (your name, PC name and IP address are removed)"
                         FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Content="&#xE9F9;"/>
               </Grid>
             </StackPanel>
@@ -4197,7 +3111,7 @@ $xamlText = @'
             <Ellipse Width="6" Height="6" Fill="#23A55A" VerticalAlignment="Center" Margin="0,0,8,0"/>
             <TextBlock Text="RGF21" FontSize="11.5" Foreground="#8C8C95" VerticalAlignment="Center"/>
             <TextBlock x:Name="FooterVersion" Margin="6,0,0,0" FontSize="11.5" Foreground="#5A5A63" VerticalAlignment="Center"
-                       ToolTip="RGF21 - Windows, tuned for games. rgf21.com. Live sensors: LibreHardwareMonitor (MPL 2.0). FPS capture: Intel PresentMon (MIT). Sign-in and payments: Discord and Stripe."/>
+                       ToolTip="RGF21 - Windows, tuned for games. Free and open source (GPL-3.0). Live sensors: LibreHardwareMonitor (MPL 2.0). FPS capture: Intel PresentMon (MIT)."/>
           </StackPanel>
           <ProgressBar x:Name="Progress" Grid.Column="2" Style="{StaticResource Progress}" Width="200" Margin="0,0,14,0"
                        Maximum="1" Value="0" Visibility="Collapsed" VerticalAlignment="Center"/>
@@ -4341,18 +3255,10 @@ foreach ($name in 'Frame', 'VersionText', 'SearchBox', 'SearchHint', 'MinBtn', '
 # Discord profile, bottom-left. The first letter shows until the picture has downloaded,
 # and stays if it can't be (offline).
 $DiscordDisplayName.Text = $DiscordName
-$DiscordUsername.Text = if ($DiscordUser.username) { "@$($DiscordUser.username)" } else { 'Discord' }
+$DiscordUsername.Text = 'Free and open source'
 $DiscordInitial.Text = ([string]$DiscordName).Substring(0, [Math]::Min(1, ([string]$DiscordName).Length)).ToUpper()
-$DiscordDisplayName.ToolTip = "Signed in with Discord as $DiscordName"
-try {
-    $avatar = New-Object Windows.Media.Imaging.BitmapImage
-    $avatar.BeginInit()
-    $avatar.UriSource = [Uri](Get-DiscordAvatarUrl $DiscordUser)
-    $avatar.DecodePixelWidth = 72
-    $avatar.EndInit()
-    $DiscordAvatar.Fill = New-Object Windows.Media.ImageBrush $avatar
-} catch { }
-$DiscordSignOutBtn.Add_Click({ Invoke-Tool @{ Ui = 'discord-signout' } })
+$DiscordDisplayName.ToolTip = 'RGF21 has no accounts: this is your Windows user name, shown only here.'
+try { $DiscordSignOutBtn.Visibility = 'Collapsed' } catch { }
 
 # --- Startup intro ---------------------------------------------------------------------------------
 function New-Anim([double]$From, [double]$To, [int]$Ms, [switch]$Forever, [switch]$Bounce) {
@@ -4458,9 +3364,9 @@ $sync     = [hashtable]::Synchronized(@{})
 $VersionText.Text = "v$AppVersion"
 $FooterVersion.Text = "v$AppVersion"
 # 4.3.2: sidebar footer links (replace the old Help and About pages)
-$SupportTicketUrl = 'https://discord.com/channels/1565275272763277323/1572267673809715263'   # #open-a-ticket
+$SupportTicketUrl = $ProjectIssues   # 5.0.0: GitHub Issues
 if ($SupportBtn) { $SupportBtn.Add_Click({ try { Start-Process $SupportTicketUrl } catch { Open-CaliDiscord } }) }
-if ($SiteBtn) { $SiteBtn.Add_Click({ Open-DriverLink 'https://rgf21.com' }) }
+if ($SiteBtn) { $SiteBtn.Add_Click({ Open-DriverLink $ProjectUrl }) }
 if ($ReportBtn) { $ReportBtn.Add_Click({ Save-SupportReport }) }
 if ($RestoreOpt) { $RestoreOpt.Add_MouseRightButtonUp({ try { Start-Process "$env:SystemRoot\System32\rstrui.exe" } catch { Show-Toast 'Could not open System Restore.' 'warn' } }) }
 $SearchHint.Text = "Search $TweakCount tweaks"
@@ -5138,11 +4044,11 @@ function Set-MonitorActive([bool]$On) {
 }
 
 # --- RGF21 wallpaper (4.4.0) -------------------------------------------------------------------
-# "Set RGF21 wallpaper" downloads the picture for this screen size from rgf21.com (HTTPS only),
+# "Set RGF21 wallpaper" downloads the picture for this screen size from the GitHub repo (HTTPS only),
 # checks it really is a JPEG of that size, keeps it in %LOCALAPPDATA%\RGF21 and sets it (Fill).
 # The wallpaper you had before is remembered (path, style, and a copy of the picture, because
 # Windows overwrites its own TranscodedWallpaper copy), so "Restore previous wallpaper" puts it back.
-$WallpaperUrl = 'https://rgf21.com/assets/wallpaper/rgf21-{0}.jpg'
+$WallpaperUrl = 'https://raw.githubusercontent.com/RGF21/rgf21/main/assets/wallpaper/rgf21-{0}.jpg'
 $WallpaperDir = Join-Path $env:LOCALAPPDATA 'RGF21'
 $WallpaperPrevFile = Join-Path $WallpaperDir 'wallpaper-previous.json'
 $script:WpBusy = $false
@@ -5168,7 +4074,7 @@ $wallpaperJobScript = {
             if ($w -ge 3200 -or $h -ge 1800) { $res = '3840x2160' } elseif ($w -ge 2304 -or $h -ge 1296) { $res = '2560x1440' }
             $log.Add("Wallpaper: screen ${w}x${h}, using the $res picture.")
             $url = $UrlTemplate -f $res
-            if ($url -notmatch '^https://rgf21\.com/assets/wallpaper/rgf21-[0-9]{3,4}x[0-9]{3,4}\.jpg$') { throw "unexpected wallpaper address $url" }
+            if ($url -notmatch '^https://raw\.githubusercontent\.com/RGF21/rgf21/main/assets/wallpaper/rgf21-[0-9]{3,4}x[0-9]{3,4}\.jpg$') { throw "unexpected wallpaper address $url" }
             [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
             $tmp = "$ours.download"
             $log.Add("Wallpaper: downloading $url")
@@ -5252,7 +4158,7 @@ function Start-WallpaperJob([string]$Mode) {
 function New-WallpaperSection {
     $sp = New-Object Windows.Controls.StackPanel
     [void]$sp.Children.Add((New-SectionHeader 0xE771 'Personalize' 'Make your desktop RGF21' 0 0))
-    $card = New-ActionCard 0xE771 'RGF21 wallpaper' 'A dark RGF21 desktop background in your screen''s resolution (up to 4K), downloaded from rgf21.com. Your current wallpaper is remembered, so you can switch back any time.' 'Set RGF21 wallpaper' { Start-WallpaperJob 'set' }
+    $card = New-ActionCard 0xE771 'RGF21 wallpaper' 'A dark RGF21 desktop background in your screen''s resolution (up to 4K), downloaded from the RGF21 GitHub repo. Your current wallpaper is remembered, so you can switch back any time.' 'Set RGF21 wallpaper' { Start-WallpaperJob 'set' }
     [void]$sp.Children.Add($card)
     if (Test-Path -LiteralPath $WallpaperPrevFile) {
         $r = New-ActionCard 0xE7A7 'Previous wallpaper' 'Put back the wallpaper you had before the RGF21 one.' 'Restore previous wallpaper' { Start-WallpaperJob 'restore' }
@@ -5772,7 +4678,7 @@ function Select-GcInstaller([string]$Vendor) {
 function New-GpuCleanContent {
     $panel = New-Object Windows.Controls.StackPanel
     if (-not (Get-Command Get-GpuCleanInfo -ErrorAction SilentlyContinue)) {
-        [void]$panel.Children.Add((New-CheckCard 'info' 'Not ready yet' 'This page needs the newest RGF21 tools from our server. Restart RGF21 to get them.'))
+        [void]$panel.Children.Add((New-CheckCard 'info' 'Not ready yet' 'This page is still loading. Try again in a moment, or restart RGF21.'))
         return $panel
     }
     $info = $script:GpuClean
@@ -5894,301 +4800,52 @@ function Stop-FpsCapture {
     $script:FpsCapturing = $false
 }
 
-# --- Premium / Activate page -----------------------------------------------------------------
-# Re-check Premium with the bot for the connected Discord account (handy right after a purchase or /resetpc).
-function Recheck-DiscordPremium {
-    if (-not $PremiumApiUrl) { Show-Toast 'Discord Premium isn''t set up in this copy.' 'info'; return }
-    if (-not $script:DiscordToken) { Show-Toast 'Restart RGF21 and connect Discord first, then try again.' 'info'; return }
-    Show-Toast 'Checking your Discord...' 'info'
-    Start-PremiumCheck {
-        param($res)
-        if ($res -and $res.State -eq 'revoked') { return }   # the sign-in-again dialog is already up
-        if ($script:Page -eq 'Activate' -and -not $script:SearchActive) { Show-Page 'Activate' }
-        if ($res -and $res.State -eq 'mismatch') { Show-Toast 'Premium is linked to another PC. Run /resetpc in our Discord to move it here.' 'warn' }
-        elseif ($script:DiscordPremium) { Show-Toast 'Premium is active on this PC - thanks!' 'ok' }
-        elseif (-not $res -or $res.State -ne 'ok') { Show-Toast 'Couldn''t reach Discord. Check your internet and try again.' 'warn' }
-        else { Show-Toast 'No Premium on your Discord account yet. If you just paid, wait a few seconds and try again.' 'warn' }
-    }
-}
-
-# "Buy Premium": opens the website (rgf21.com: Discord login -> Stripe checkout). /premium in Discord also works.
+# --- Open source (formerly Premium / Activate) page -----------------------------------------------------------------
+# The old "Buy Premium" buttons open the GitHub project.
 function Open-PremiumBuy {
-    if ($PremiumBuyUrl) { Open-DriverLink $PremiumBuyUrl }
-    elseif ($DiscordInviteUrl) { Open-DriverLink $DiscordInviteUrl }
-    elseif ($StoreUrl) { Open-DriverLink $StoreUrl }
-    else { Show-Dialog 'Buy Premium' 'Join the RGF21 Discord server and type /premium in any channel. The RGF21 bot sends you a secure Stripe checkout link. After paying, come back here and press Re-check.' }
+    Open-DriverLink $ProjectUrl   # 5.0.0: nothing to buy - opens the GitHub project
 }
 
 # --- Premium time left ---------------------------------------------------------------------
 # When Discord Premium ends (local time): the bot's expiresAt (Unix ms) from the last check, or
 # offline the 'pe' claim of the signed token saved for this PC. $null when it isn't known.
-function Get-PremiumEnd {
-    if (-not $script:DiscordPremium) { return $null }
-    $ms = [long]$script:PremiumExpiresAt
-    if ($ms -le 0) {
-        try {
-            $s = Read-DiscordSession
-            if ($s -and $s.PremiumToken) {
-                $c = Test-PremiumToken ([string]$s.PremiumToken) ([string]$s.Id)
-                if ($c -and $c.pe) { $ms = [long]$c.pe * 1000; $script:PremiumExpiresAt = $ms }
-            }
-        } catch { }
-    }
-    if ($ms -gt 0) { return [DateTimeOffset]::FromUnixTimeMilliseconds($ms).LocalDateTime }
-    $null
-}
 
 # '12 days left', '1 day 5 hours left', '7 hours left', 'less than 1 hour left'.
-function Format-TimeLeft([TimeSpan]$Left) {
-    if ($Left.TotalMinutes -le 0) { return 'ends now' }
-    $d = [int][Math]::Floor($Left.TotalDays)
-    if ($d -ge 2) { return "$d days left" }
-    if ($d -eq 1) {
-        $h = [int][Math]::Floor($Left.TotalHours) - 24
-        if ($h -le 0) { return '1 day left' }
-        return "1 day $h $(if ($h -eq 1) { 'hour' } else { 'hours' }) left"
-    }
-    $hh = [int][Math]::Floor($Left.TotalHours)
-    if ($hh -ge 1) { return "$hh $(if ($hh -eq 1) { 'hour' } else { 'hours' }) left" }
-    'less than 1 hour left'
-}
 
 # What the plan badge, the sidebar card and the Premium page show.
 #   Kind: free | discord | key   Left: '12 days left' / 'Lifetime'   Until: end date text
 #   Fraction: time left out of one 31-day period (0..1), or -1 when there's no meter   Lifetime: key never expires
 function Get-PremiumStatus {
-    $o = @{ Kind = 'free'; Left = ''; Until = ''; Fraction = -1; Lifetime = $false }
-    if (-not $script:IsPremium -and -not $script:DiscordPremium) { return $o }   # status shows even while the pack loads / offline
-    if ($script:DiscordPremium) {
-        $o.Kind = 'discord'
-        $end = Get-PremiumEnd
-        if ($end) {
-            $left = $end - (Get-Date)
-            $o.Left = Format-TimeLeft $left
-            $o.Until = $end.ToString('d MMM yyyy, HH:mm')
-            $o.Fraction = [Math]::Max(0.0, [Math]::Min(1.0, [double]$left.TotalDays / 31.0))
-        }
-        return $o
-    }
-    $o.Kind = 'key'
-    $L = $script:License
-    if (-not $L.Expires -or $L.Expires -eq 'never') { $o.Lifetime = $true; $o.Left = 'Lifetime'; return $o }
-    $exp = [datetime]::MinValue
-    if ([datetime]::TryParse([string]$L.Expires, [ref]$exp)) {
-        $o.Left = Format-TimeLeft ($exp.Date.AddDays(1) - (Get-Date))   # a key works through its last day
-        $o.Until = $exp.ToString('d MMM yyyy')
-    } else { $o.Left = "until $($L.Expires)" }
-    $o
+    # 5.0.0: one plan for everyone.
+    @{ Kind = 'oss'; Left = 'Open source'; Until = ''; Fraction = -1; Lifetime = $true }
 }
 
 # The big card at the top of the Premium page: the plan, the time left and a meter.
-function New-PremiumHero($St) {
-    $card = New-Card; $card.Padding = Th 24 22 24 22; $card.Margin = Th 0 0 0 12
-    $card.BorderBrush = Brush '#4A1A22'
-    $card.Background = New-GradientBrush '#2A0F14' '#141418' 1 1
-    $g = New-Columns 'Auto', 'Star', 'Auto'
-    $logo = New-Object Windows.Controls.Image
-    $logo.Width = 64; $logo.Height = 64; $logo.Margin = Th 0 0 20 0; $logo.VerticalAlignment = 'Center'
-    [Windows.Media.RenderOptions]::SetBitmapScalingMode($logo, 'HighQuality')
-    try { $logo.Source = New-LogoImage 64 } catch { }
-    [void]$g.Children.Add($logo)
-    $sp = New-Object Windows.Controls.StackPanel; $sp.VerticalAlignment = 'Center'
-    [Windows.Controls.Grid]::SetColumn($sp, 1)
-    if ($St.Kind -eq 'free') {
-        $title = 'Get Premium'
-        $sub = "$PremiumPriceText. Every page and feature, on one PC."
-    } elseif ($St.Lifetime) {
-        $title = 'Premium - Lifetime'
-        $sub = $(if ($script:License.Name) { "Licensed to $($script:License.Name). Every page is unlocked." } else { 'Every page is unlocked on this PC.' })
-    } elseif ($St.Left) {
-        $title = "Premium - $($St.Left)"
-        $sub = $(if ($St.Until) { "Active until $($St.Until). Every page is unlocked." } else { 'Every page is unlocked.' })
-    } else {
-        $title = 'Premium is active'
-        $sub = 'Every page is unlocked on this PC.'
-    }
-    $t = New-Text $title 24 '#FFFFFF' -Bold; $t.FontFamily = New-Object Windows.Media.FontFamily 'Segoe UI Variable Display, Segoe UI'
-    $t.TextWrapping = 'Wrap'
-    [void]$sp.Children.Add($t)
-    $d = New-Text $sub 13.5 '#C9B5B8' -Wrap; $d.Margin = Th 0 4 0 0
-    [void]$sp.Children.Add($d)
-    if ($St.Fraction -ge 0) {
-        $m = New-Meter $St.Fraction '#E0192B' 6
-        $m.Margin = Th 0 14 0 0; $m.MaxWidth = 420; $m.HorizontalAlignment = 'Left'
-        [void]$sp.Children.Add($m)
-        $mt = New-Text 'Each payment adds 31 days.' 11.5 '#8C7A7D'; $mt.Margin = Th 0 6 0 0
-        [void]$sp.Children.Add($mt)
-    }
-    [void]$g.Children.Add($sp)
-    if ($St.Kind -eq 'free') {
-        $btn = New-Object Windows.Controls.Button
-        $btn.Style = $window.FindResource('AccentBtn'); $btn.Content = 'Buy Premium'; $btn.Height = 40; $btn.MinWidth = 150
-        $btn.VerticalAlignment = 'Center'; $btn.Margin = Th 20 0 0 0
-        $btn.Add_Click({ Open-PremiumBuy })
-        [Windows.Controls.Grid]::SetColumn($btn, 2)
-        [void]$g.Children.Add($btn)
-    }
-    $card.Child = $g
-    $card
-}
 
-# Settings page (free): automatic bug reports on/off, and what they contain.
+# Settings page: privacy note (5.0.0: no bug reports).
 function New-SettingsContent {
     $panel = New-Object Windows.Controls.StackPanel
     [void]$panel.Children.Add((New-SectionTitle 'Privacy'))
-    $card = New-Card
-    $g = New-Columns 'Auto', 'Star', 'Auto'
-    $badge = New-IconBadge 0xEBE8 '#FF8D96' '#2A1115' 38
-    $badge.Margin = Th 0 0 16 0
-    [void]$g.Children.Add($badge)
-    $sp = New-Object Windows.Controls.StackPanel
-    $sp.VerticalAlignment = 'Center'
-    [Windows.Controls.Grid]::SetColumn($sp, 1)
-    [void]$sp.Children.Add((New-Text 'Send automatic bug reports' 14.5 '#F4F4F5' -Bold))
-    $d = New-Text 'When something fails (a crash, a tweak or install that fails, a download that fails its security check), RGF21 sends a short report so we can fix it: app version, Windows build, what failed, the error and the last lines of the activity log. Your Windows user name, PC name and folders are removed first; your Discord id is added only when you are signed in. No PC specs, files or location. At most 5 per session.' 13 '#93939C' -Wrap
-    $d.Margin = Th 0 3 0 0
-    [void]$sp.Children.Add($d)
-    [void]$g.Children.Add($sp)
-    $cb = New-Object Windows.Controls.CheckBox
-    $cb.Style = $window.FindResource('Toggle')
-    $cb.IsChecked = [bool]$script:BugReportsOn
-    $cb.VerticalAlignment = 'Center'; $cb.Margin = Th 16 0 0 0
-    $cb.Add_Click({
-        param($s, $e)
-        $script:BugReportsOn = [bool]$s.IsChecked
-        Set-AppSetting 'BugReports' $script:BugReportsOn
-        Write-UiLog $(if ($script:BugReportsOn) { 'Automatic bug reports: on' } else { 'Automatic bug reports: off' })
-        Show-Toast $(if ($script:BugReportsOn) { 'Automatic bug reports are on. Thanks for helping fix RGF21.' } else { 'Automatic bug reports are off.' }) 'info'
-    })
-    [Windows.Controls.Grid]::SetColumn($cb, 2)
-    [void]$g.Children.Add($cb)
-    $card.Child = $g
-    [void]$panel.Children.Add($card)
-    [void]$panel.Children.Add((New-ActionCard 0xE8A7 'Privacy policy' 'What RGF21 sends, why, and how long it is kept.' 'Open' { try { Start-Process 'https://rgf21.com/privacy' } catch { } }))
+    [void]$panel.Children.Add((New-CheckCard 'ok' 'Nothing is sent' 'RGF21 5.0 has no account, no server and no automatic bug reports. It only downloads what you ask for (runtimes, drivers, tools) and, if you use them, its background and wallpaper pictures from GitHub.'))
+    [void]$panel.Children.Add((New-ActionCard 0xEBE8 'Report a bug' 'Open an issue on GitHub.' 'Open' { Open-DriverLink $ProjectIssues }))
     $panel
 }
 
 function New-ActivateContent {
+    # 5.0.0: the old Premium page is now the "Open source" page.
     $panel = New-Object Windows.Controls.StackPanel
-    $discordOn = [bool]$PremiumApiUrl
-
-    [void]$panel.Children.Add((New-PremiumHero (Get-PremiumStatus)))
-    if ($script:DiscordPremium -or $script:IsPremium) {
-        if ($script:DiscordPremium -and -not $script:PackLoaded) {
-            if ($script:PackState -eq 'loading' -or $script:PremCheck) {
-                [void]$panel.Children.Add((New-CheckCard 'info' 'Loading Premium...' 'Your Premium tweaks are coming from our server.'))
-            } else {
-                [void]$panel.Children.Add((New-CheckCard 'warn' 'Premium needs an internet connection' 'Your plan is active, but the Premium tweaks are delivered by our server each time and could not be loaded. Connect to the internet and press Try again.'))
-                [void]$panel.Children.Add((New-ActionCard 0xE72C 'Try again' 'Load Premium from the server now.' 'Try again' { Start-PremiumCheck; Show-Page 'Activate' }))
-            }
-        }
-        if ($script:DiscordPremium) {
-            [void]$panel.Children.Add((New-CheckCard 'info' 'Locked to this PC' 'Premium works on one PC at a time. New PC? Type /resetpc in our Discord (once every 30 days).'))
-            [void]$panel.Children.Add((New-ActionCard 0xE72C 'Re-check my Discord' 'Refresh Premium now. It also refreshes at launch and every few hours.' 'Re-check' { Recheck-DiscordPremium }))
-            [void]$panel.Children.Add((New-CheckCard 'info' 'Your subscription' 'Type /status in our Discord to see your renewal, or /manage to change your card or cancel.'))
-        } else {
-            [void]$panel.Children.Add((New-ActionCard 0xE74D 'Remove this license from this PC' 'Turns Premium off here, for example before moving your key to another PC.' 'Remove' {
-                Show-Dialog 'Remove the license from this PC?' 'This turns Premium off on this PC only. Your license key is not used up - you can paste it here again, or use it on another PC.' 'Remove' 'Cancel' {
-                    Remove-License; Update-PremiumUi; Show-Page 'Activate'; Show-Toast 'License removed from this PC.' 'info'
-                }
-            }))
-        }
-        return $panel
-    }
-
-    if ($discordOn -and $script:HwidMismatch) {
-        [void]$panel.Children.Add((New-CheckCard 'warn' 'Premium is linked to another PC' $script:HwidMismatchText))
-        [void]$panel.Children.Add((New-ActionCard 0xE72C 'I ran /resetpc' 'Check again now and link Premium to this PC.' 'Re-check' { Recheck-DiscordPremium }))
-    }
-    if ($discordOn) {
-        [void]$panel.Children.Add((New-CheckCard 'info' 'How it works' 'Buy Premium on rgf21.com (or type /premium in our Discord) and pay with Stripe. Premium then unlocks here by itself - press Re-check if you just paid.'))
-        if ($script:DiscordToken) {
-            [void]$panel.Children.Add((New-ActionCard 0xE72C 'Already paid?' 'Refresh Premium from your Discord account.' 'Re-check' { Recheck-DiscordPremium }))
-        }
-        if (-not $script:DiscordPremium -and (Test-PremiumChangesOnPc)) {
-            [void]$panel.Children.Add((New-ActionCard 0xE7A7 'Undo Premium changes' 'Had Premium before? Turn its tweaks off again on this PC - no Premium needed. A restore point is made first.' 'Undo' { Start-PremiumUndo }))
-        }
-        return $panel   # 4.1: Premium comes from the server, so offline license keys can't unlock it
-    } else {
-        [void]$panel.Children.Add((New-CheckCard 'info' 'Unlock Premium' 'Premium opens every page and feature. Enter the license key you were given below. It is checked on this PC only - it works offline, nothing is sent anywhere, and it stays unlocked after you restart.'))
-        if ($StoreUrl) {
-            [void]$panel.Children.Add((New-ActionCard 0xE719 'Get a license key' 'Buy a key, then come back and paste it below. One-time (perpetual) and dated keys both work.' 'Buy a license' { Open-DriverLink $StoreUrl }))
-        } else {
-            [void]$panel.Children.Add((New-CheckCard 'info' 'Where to get a key' 'Contact the seller you got RGF21 from for a license key.'))
-        }
-        [void]$panel.Children.Add((New-SectionTitle 'Enter your license key'))
-    }
-
-    # Hardware lock: show this PC's id so the buyer can get a key made just for it.
-    $idCard = New-Card; $idCard.Padding = Th 16 12 16 12
-    $ig = New-Columns 'Star', 'Auto'
-    $isp = New-Object Windows.Controls.StackPanel; $isp.VerticalAlignment = 'Center'
-    [void]$isp.Children.Add((New-Text 'This PC''s ID' 12.5 '#8C8C95'))
-    $idText = New-Text (Get-MachineId) 16 '#F4F4F5' -Bold; $idText.FontFamily = New-Object Windows.Media.FontFamily('Consolas'); $idText.Margin = Th 0 2 0 0
-    [void]$isp.Children.Add($idText)
-    [void]$isp.Children.Add((New-Text 'Keys are locked to one PC. Send this ID when you buy, so your key is made for this computer.' 11.5 '#77777F' -Wrap))
-    [void]$ig.Children.Add($isp)
-    $cpy = New-Object Windows.Controls.Button
-    $cpy.Style = $window.FindResource('Btn'); $cpy.Content = 'Copy ID'; $cpy.Height = 34; $cpy.Padding = Th 16 0 16 0; $cpy.VerticalAlignment = 'Center'
-    $cpy.Add_Click({ try { [Windows.Clipboard]::SetText((Get-MachineId)); Show-Toast 'PC ID copied.' 'ok' } catch { Show-Toast 'Could not copy - select the ID and copy it.' 'warn' } })
-    [Windows.Controls.Grid]::SetColumn($cpy, 1)
-    [void]$ig.Children.Add($cpy)
-    $idCard.Child = $ig
-    [void]$panel.Children.Add($idCard)
-
-    $card = New-Card; $card.Padding = Th 18 16 18 16
-    $sp = New-Object Windows.Controls.StackPanel
-    $box = New-Object Windows.Controls.TextBox
-    $box.AcceptsReturn = $true; $box.TextWrapping = 'Wrap'; $box.Height = 72; $box.VerticalScrollBarVisibility = 'Auto'
-    $box.FontFamily = New-Object Windows.Media.FontFamily('Consolas'); $box.FontSize = 12
-    $box.Background = Brush '#0C0C0F'; $box.Foreground = Brush '#CFCFD6'; $box.BorderBrush = Brush '#26262C'; $box.BorderThickness = Th 1 1 1 1
-    $box.Padding = Th 10 8 10 8
-    $script:ActivateBox = $box
-    [void]$sp.Children.Add($box)
-    $hint = New-Text 'Paste the whole key (it starts with CALI1.), or load a .lic file.' 11.5 '#77777F'; $hint.Margin = Th 0 6 0 0
-    [void]$sp.Children.Add($hint)
-
-    $row = New-Object Windows.Controls.StackPanel; $row.Orientation = 'Horizontal'; $row.Margin = Th 0 12 0 0
-    $act = New-Object Windows.Controls.Button
-    $act.Style = $window.FindResource('AccentBtn'); $act.Content = 'Activate'; $act.Height = 36; $act.Padding = Th 20 0 20 0; $act.Margin = Th 0 0 10 0
-    $act.Add_Click({
-        $chk = Activate-License $script:ActivateBox.Text
-        if ($chk.Valid) {
-            Update-PremiumUi; Show-Page 'Activate'
-            Show-Toast ("Premium unlocked" + $(if ($chk.Name) { " - licensed to $($chk.Name)." } else { '.' })) 'ok'
-        } else {
-            $msg = switch ($chk.Reason) { 'expired' { 'That key has expired. Ask the seller for a new one.' } 'unbound' { 'That key isn''t locked to a PC. Keys must be made for this PC''s ID shown above.' } 'machine' { 'That key is for a different PC. Keys are locked to one computer - get one made for this PC''s ID shown above.' } 'empty' { 'Paste your license key first.' } default { 'That key is not valid. Check you copied all of it.' } }
-            Show-Toast $msg 'warn'
-        }
-    })
-    [void]$row.Children.Add($act)
-    $load = New-Object Windows.Controls.Button
-    $load.Style = $window.FindResource('Btn'); $load.Content = 'Load .lic file'; $load.Height = 36; $load.Padding = Th 16 0 16 0
-    $load.Add_Click({
-        $dlg = New-Object Microsoft.Win32.OpenFileDialog
-        $dlg.Filter = 'License files (*.lic)|*.lic|All files (*.*)|*.*'; $dlg.Title = 'Choose your license file'
-        if ($dlg.ShowDialog()) {
-            try { $script:ActivateBox.Text = (Get-Content -LiteralPath $dlg.FileName -Raw).Trim() } catch { Show-Toast 'Could not read that file.' 'warn'; return }
-            $chk = Activate-License $script:ActivateBox.Text
-            if ($chk.Valid) { Update-PremiumUi; Show-Page 'Activate'; Show-Toast ("Premium unlocked" + $(if ($chk.Name) { " - licensed to $($chk.Name)." } else { '.' })) 'ok' }
-            elseif ($chk.Reason -eq 'machine') { Show-Toast 'That key is for a different PC. Keys are locked to one computer.' 'warn' }
-            elseif ($chk.Reason -eq 'unbound') { Show-Toast 'That key isn''t locked to a PC. Keys must be made for this PC''s ID.' 'warn' }
-            elseif ($chk.Reason -eq 'expired') { Show-Toast 'That key has expired.' 'warn' }
-            else { Show-Toast 'That file is not a valid license key.' 'warn' }
-        }
-    })
-    [void]$row.Children.Add($load)
-    [void]$sp.Children.Add($row)
-    $card.Child = $sp
-    [void]$panel.Children.Add($card)
+    [void]$panel.Children.Add((New-CheckCard 'ok' 'Everything is free' 'Every page, tweak and tool of RGF21 is included for everyone. No account, no sign-in, no payments, and nothing is sent to any server.'))
+    [void]$panel.Children.Add((New-CheckCard 'info' 'Open source (GPL-3.0)' 'You can read, change and share the code under the GNU General Public License v3. It comes with no warranty: make a restore point (RGF21 does it before applying) and use it at your own risk.'))
+    [void]$panel.Children.Add((New-ActionCard 0xE943 'Source code' 'The RGF21 project on GitHub.' 'Open' { Open-DriverLink $ProjectUrl }))
+    [void]$panel.Children.Add((New-ActionCard 0xE896 'New versions' 'Download the latest rgf21.cmd or RGF21.exe from GitHub Releases.' 'Open' { Open-DriverLink $ProjectReleases }))
+    [void]$panel.Children.Add((New-ActionCard 0xEBE8 'Report a bug' 'Open an issue on GitHub. Attach the support report from the bottom bar if it helps.' 'Open' { Open-DriverLink $ProjectIssues }))
     $panel
 }
 
 # --- Help and About pages --------------------------------------------------------------------
 # Opens the RGF21 Discord server (support and Premium).
 function Open-CaliDiscord {
-    if ($DiscordInviteUrl) { Open-DriverLink $DiscordInviteUrl }
-    else { Show-Toast 'The Discord invite isn''t set in this copy yet.' 'info' }
+    Open-DriverLink $ProjectIssues   # 5.0.0: support is on GitHub Issues
 }
 
 # One short question and answer, with optional buttons on the right (@{ Text; Style; Click }).
@@ -7056,136 +5713,40 @@ function Show-Unlock {
 
 # Shown in place of a premium page's content while Premium is off (or still loading / offline).
 function New-PremiumLock($Page) {
+    # 5.0.0: nothing is locked. This only shows for a moment while the bundled pack loads (or if it failed).
     $wrap = New-Object Windows.Controls.StackPanel
     $wrap.Margin = Th 0 48 0 0; $wrap.HorizontalAlignment = 'Center'; $wrap.MaxWidth = 540
-    $badge = New-Object Windows.Controls.Border
-    $badge.Width = 78; $badge.Height = 78; $badge.CornerRadius = [Windows.CornerRadius]::new(22)
-    $badge.Background = New-GradientBrush '#F23A4C' '#960D19'; $badge.HorizontalAlignment = 'Center'
-    $glow = New-Object Windows.Media.Effects.DropShadowEffect
-    $glow.Color = [Windows.Media.ColorConverter]::ConvertFromString('#E0192B'); $glow.BlurRadius = 32; $glow.ShadowDepth = 0; $glow.Opacity = 0.6
-    $badge.Effect = $glow
-    $waiting = [bool]$script:DiscordPremium   # paid, but the Premium content isn't loaded (yet)
-    $badge.Child = New-Glyph $(if ($waiting) { 0xE895 } else { 0xE72E }) 34 '#FFFFFF'
-    [void]$wrap.Children.Add($badge)
-    $pill = New-Object Windows.Controls.Border
-    $pill.CornerRadius = [Windows.CornerRadius]::new(9); $pill.Padding = Th 10 2 10 3; $pill.Margin = Th 0 16 0 0
-    $pill.Background = Brush '#2A1F05'; $pill.HorizontalAlignment = 'Center'
-    $pill.Child = New-Text 'PREMIUM' 11 '#FBBF24' -Bold
-    [void]$wrap.Children.Add($pill)
-    if ($waiting) {
-        $loading = ($script:PackState -eq 'loading' -or $script:PremCheck)
-        $title = $(if ($loading) { 'Loading Premium...' } else { 'Premium needs an internet connection' })
-        $text = $(if ($loading) { 'Your Premium tweaks are coming from our server. This takes a second.' } else { 'Premium tweaks are delivered by our server each time RGF21 starts, so they need the internet. Your plan is still active - connect and press Try again.' })
-    } else {
-        $title = 'Premium feature'
-        $text = "This page is part of RGF21 Premium ($PremiumPriceText). Get it on rgf21.com (or /premium in our Discord) to open this and every other page."
-    }
-    $t = New-Text $title 25 '#FFFFFF' -Bold; $t.HorizontalAlignment = 'Center'; $t.Margin = Th 0 12 0 0; $t.TextAlignment = 'Center'; $t.TextWrapping = 'Wrap'
+    $failed = ($script:PackState -eq 'error')
+    $title = $(if ($failed) { "This page couldn't load" } else { 'Loading...' })
+    $text = $(if ($failed) { 'The bundled tweak pack could not be loaded. Restart RGF21; if it keeps happening, open an issue on GitHub.' } else { 'Loading the rest of the tweaks. This takes a second.' })
+    $t = New-Text $title 25 '#FFFFFF' -Bold; $t.HorizontalAlignment = 'Center'; $t.TextAlignment = 'Center'; $t.TextWrapping = 'Wrap'
     [void]$wrap.Children.Add($t)
-    $d = New-Text $text 13.5 '#A1A1AA' -Wrap
-    $d.HorizontalAlignment = 'Center'; $d.TextAlignment = 'Center'; $d.Margin = Th 0 10 0 18
+    $d = New-Text $text 14 '#A1A1AA'; $d.HorizontalAlignment = 'Center'; $d.TextAlignment = 'Center'; $d.TextWrapping = 'Wrap'; $d.Margin = Th 0 10 0 0
     [void]$wrap.Children.Add($d)
-    # Teaser: the names of what this page holds (names only - the tweaks themselves come from the server).
-    $keys = @($Page.Id); if ($Page.Id -eq 'GPU') { $keys = @('NVIDIA', 'AMD') }
-    $names = @(foreach ($k in $keys) { if ($PremiumTeaser.ContainsKey($k)) { $PremiumTeaser[$k] } })
-    if ($names.Count -and -not $waiting) {
-        $box = New-Card; $box.Padding = Th 18 14 18 14; $box.Margin = Th 0 0 0 18
-        $sp = New-Object Windows.Controls.StackPanel
-        [void]$sp.Children.Add((New-Text "$($names.Count) Premium tweaks on this page" 13 '#F4F4F5' -Bold))
-        foreach ($n in @($names | Select-Object -First 8)) {
-            $row = New-Object Windows.Controls.StackPanel; $row.Orientation = 'Horizontal'; $row.Margin = Th 0 6 0 0
-            [void]$row.Children.Add((New-Glyph 0xE72E 11 '#FBBF24'))
-            $nt = New-Text $n 12.5 '#B9B9C2'; $nt.Margin = Th 8 0 0 0
-            [void]$row.Children.Add($nt)
-            [void]$sp.Children.Add($row)
-        }
-        if ($names.Count -gt 8) { $more = New-Text "and $($names.Count - 8) more" 12 '#77777F'; $more.Margin = Th 19 6 0 0; [void]$sp.Children.Add($more) }
-        $box.Child = $sp
-        [void]$wrap.Children.Add($box)
-    }
-    $btn = New-Object Windows.Controls.Button
-    $btn.Style = $window.FindResource('AccentBtn'); $btn.Height = 44; $btn.MinWidth = 210; $btn.HorizontalAlignment = 'Center'
-    if ($waiting) {
-        $btn.Content = 'Try again'
-        $btn.IsEnabled = -not ($script:PackState -eq 'loading' -or $script:PremCheck)
-        $btn.Add_Click({ $script:PackState = 'loading'; Start-PremiumCheck; if ($script:Page) { Show-Page $script:Page } })
-    } else {
-        $btn.Content = 'Get Premium'
-        $btn.Add_Click({ Show-Unlock })
-    }
-    [void]$wrap.Children.Add($btn)
-    if (-not $waiting -and $names.Count -and (Test-PremiumChangesOnPc)) {   # 4.2.2: only when Premium changed this PC
-        $u = New-Object Windows.Controls.Button
-        $u.Style = $window.FindResource('Btn'); $u.Content = 'Undo Premium changes on this PC'; $u.Height = 34; $u.Margin = Th 0 10 0 0; $u.HorizontalAlignment = 'Center'; $u.Padding = Th 16 0 16 0
-        $u.ToolTip = 'Had Premium before? Turn its tweaks off again - no Premium needed.'
-        $u.Add_Click({ Start-PremiumUndo })
-        [void]$wrap.Children.Add($u)
-    }
+    if ($failed) { [void]$wrap.Children.Add((New-ActionCard 0xEBE8 'Report a bug' 'Open an issue on GitHub.' 'Open' { Open-DriverLink $ProjectIssues })) }
     $wrap
 }
 
 # Refreshes the PRO badges in the sidebar, the plan badge in the title bar and the plan card in the
 # sidebar (Premium with the time left, or Get Premium). Also runs once a minute so the time stays current.
 function Update-PremiumUi {
-    foreach ($p in $Pages) {
-        $n = $script:Nav[$p.Id]
-        if ($n -and $n.Pro) { $n.Pro.Visibility = $(if ($p.Premium -and -not $script:IsPremium) { 'Visible' } else { 'Collapsed' }) }
-    }
-    if ($script:Nav -and $script:Nav.Count -and $script:Nav['GPU']) { try { Update-Counts } catch { } }   # PRO badge or a real counter, never both
-    $st = Get-PremiumStatus
-    $soon = ($st.Kind -ne 'free') -and ($st.Fraction -ge 0) -and ($st.Fraction -lt (1 / 31))   # under a day left
-    $tip = $(if ($st.Until) { "Premium until $($st.Until)" } elseif ($st.Lifetime) { 'Lifetime license' } else { '' })
+    # 5.0.0: no plans, no locks - only the badge and the sidebar card text.
+    foreach ($p in $Pages) { $n = $script:Nav[$p.Id]; if ($n -and $n.Pro) { $n.Pro.Visibility = 'Collapsed' } }
+    if ($script:Nav -and $script:Nav.Count -and $script:Nav['GPU']) { try { Update-Counts } catch { } }
     if ($TierBadge) {
-        if ($st.Kind -ne 'free') {
-            $TierBadge.Background = Brush '#2A0F14'; $TierBadge.BorderBrush = Brush '#5C1B24'
-            $TierDot.Fill = Brush '#FF5F6D'
-            $TierText.Text = 'PREMIUM'; $TierText.Foreground = Brush '#FFD5D8'
-            $TierSub.Text = $st.Left; $TierSub.Foreground = Brush $(if ($soon) { '#FBBF24' } else { '#E8A1A8' })
-            $TierSub.Visibility = $(if ($st.Left) { 'Visible' } else { 'Collapsed' })
-            $TierBadge.ToolTip = $(if ($tip) { $tip } else { 'Premium is active' })
-        } else {
-            $TierBadge.Background = Brush '#17171B'; $TierBadge.BorderBrush = Brush '#2A2A31'
-            $TierDot.Fill = Brush '#64646D'
-            $TierText.Text = 'FREE'; $TierText.Foreground = Brush '#A1A1AA'
-            $TierSub.Text = 'Get Premium'; $TierSub.Foreground = Brush '#FF5F6D'; $TierSub.Visibility = 'Visible'
-            $TierBadge.ToolTip = 'Unlock every page with Premium'
-        }
+        $TierBadge.Background = Brush '#17171B'; $TierBadge.BorderBrush = Brush '#2A2A31'
+        $TierDot.Fill = Brush '#22C55E'
+        $TierText.Text = 'FREE'; $TierText.Foreground = Brush '#E4E4E7'
+        $TierSub.Text = 'Open source'; $TierSub.Foreground = Brush '#A1A1AA'; $TierSub.Visibility = 'Visible'
+        $TierBadge.ToolTip = 'RGF21 is free and open source (GPL-3.0)'
     }
     if ($PlanCard) {
-        if ($st.Kind -ne 'free') {
-            $PlanIcon.Text = [string][char]0xE735
-            $PlanTitle.Text = 'Premium'
-            $PlanSub.Text = $(if ($st.Kind -eq 'key' -and $st.Lifetime) { 'Lifetime license' } elseif ($st.Kind -eq 'key') { "License - $($st.Left)" } else { $st.Left })
-            $PlanSub.Foreground = Brush $(if ($soon) { '#FBBF24' } else { '#E8A1A8' })
-            $PlanCard.ToolTip = $(if ($tip) { $tip } else { 'Premium is active' })
-            if ($st.Fraction -ge 0) {
-                $PlanMeter.Visibility = 'Visible'
-                $PlanMeter.ColumnDefinitions[0].Width = [Windows.GridLength]::new([Math]::Max(0.001, $st.Fraction), 'Star')
-                $PlanMeter.ColumnDefinitions[1].Width = [Windows.GridLength]::new([Math]::Max(0.001, 1 - $st.Fraction), 'Star')
-            } else { $PlanMeter.Visibility = 'Collapsed' }
-        } else {
-            $PlanIcon.Text = [string][char]0xE734
-            $PlanTitle.Text = 'Get Premium'
-            $PlanSub.Text = "$PremiumPriceText - unlock every page"
-            $PlanSub.Foreground = Brush '#B9A3A6'
-            $PlanCard.ToolTip = 'Open Premium'
-            $PlanMeter.Visibility = 'Collapsed'
-        }
-    }
-    # Paid time just ran out while the app is open: ask the bot right away instead of waiting hours.
-    if ($st.Kind -eq 'discord' -and $st.Fraction -eq 0 -and -not $script:PremCheck -and
-        (-not $script:EndCheckAt -or ((Get-Date) - $script:EndCheckAt).TotalMinutes -ge 10)) {
-        $script:EndCheckAt = Get-Date
-        Start-PremiumCheck
-    }
-    # Premium pack: drop it when its time is up; retry loading it every 5 minutes while it's missing.
-    if ($script:Pack -and $script:Pack.Exp -le [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) {
-        Remove-PremiumPack 'its time ran out'
-        Start-PremiumCheck
-    } elseif ($script:DiscordPremium -and -not $script:PackLoaded -and -not $script:PackFetch -and -not $script:PremCheck -and $script:CardsReady -and
-        (-not $script:PackTriedAt -or ((Get-Date) - $script:PackTriedAt).TotalMinutes -ge 5)) {
-        $script:PackTriedAt = Get-Date
-        Start-PremiumCheck
+        $PlanIcon.Text = [string][char]0xE943
+        $PlanTitle.Text = 'Free and open source'
+        $PlanSub.Text = 'GPL-3.0 - every page included'
+        $PlanSub.Foreground = Brush '#B9A3A6'
+        $PlanCard.ToolTip = 'Source code and new versions on GitHub'
+        $PlanMeter.Visibility = 'Collapsed'
     }
 }
 
@@ -8197,13 +6758,6 @@ function Invoke-Tool($Tool) {
         'import'          { Import-Profile }
         'recheck'         { Write-UiLog 'Checking your PC...'; Start-Work 'detect' }
         'open-log'        { if (Test-Path $logFile) { Start-Process notepad.exe $logFile } else { Show-Dialog 'No log yet' 'Nothing has been logged yet.' } }
-        'discord-signout' {
-            Show-Dialog 'Disconnect Discord?' "You're connected as $DiscordName. RGF21 will close, and you'll need to connect Discord again to open it." 'Disconnect' 'Cancel' {
-                Remove-Item -LiteralPath $discordSessionFile -Force -ErrorAction SilentlyContinue
-                Write-UiLog 'Disconnected Discord'
-                $window.Close()
-            }
-        }
     }
 }
 
@@ -8443,7 +6997,7 @@ $window.Add_Loaded({
     $script:PlanTimer.Add_Tick({ Update-PremiumUi })
     $script:PlanTimer.Start()
     Start-Intro
-    Write-UiLog "Connected to Discord as $DiscordName"
+    Write-UiLog "RGF21 $AppVersion - free and open source (GPL-3.0): $ProjectUrl"
     Start-CardBuild $null
     if ($script:DiscordPremium -and -not $script:PackLoaded -and $script:InitialDetectPending) {
         $script:InitialDetectTimer = New-Object Windows.Threading.DispatcherTimer

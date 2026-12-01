@@ -16,12 +16,13 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
     <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
-    <KeysFile Condition="'$(KeysFile)' == ''">src\Keys.cs</KeysFile>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="src\Program.cs;src\UpdateCore.cs;$(KeysFile)" />
+    <Compile Include="src\Program.cs;src\UpdateCore.cs" />
     <EmbeddedResource Include="src\logo.png" LogicalName="CaliTweaks.logo.png" />
     <EmbeddedResource Include="src\app.ico" LogicalName="CaliTweaks.app.ico" />
+    <!-- The app itself (build/build.py makes release/rgf21.cmd first). -->
+    <EmbeddedResource Include="..\..\release\rgf21.cmd" LogicalName="RGF21.app.cmd" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.Runtime.Serialization" />
