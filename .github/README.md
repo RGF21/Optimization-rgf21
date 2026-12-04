@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/logo-512.png" width="128" alt="RGF21"></p>
+<p align="center"><img src="../assets/logo-512.png" width="128" alt="RGF21"></p>
 
 # RGF21 - free and open-source Windows tuning for games
 
@@ -67,4 +67,4 @@ Pull requests are welcome; contributions are accepted under GPL-3.0.
 Copyright (C) 2026 RGF21. RGF21 is free software: you can redistribute it and/or modify it under the terms
 of the GNU General Public License as published by the Free Software Foundation, version 3. It is distributed
 WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
-PURPOSE. See [LICENSE](LICENSE) and [THIRD-PARTY.md](THIRD-PARTY.md).
+PURPOSE. See [LICENSE](../LICENSE) and [THIRD-PARTY.md](../THIRD-PARTY.md).
