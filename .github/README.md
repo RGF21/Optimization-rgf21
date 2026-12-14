@@ -28,7 +28,7 @@ than the installed copy. There is no automatic update (no server).
 
 ## RGF21 OS (optional AME Wizard playbook)
 
-`rgf21-os/` is the source of the RGF21 OS playbook 1.1.2 for [AME Wizard](https://ameliorated.io/)
+`rgf21-os/` is the source of the RGF21 OS playbook 1.1.3 for [AME Wizard](https://ameliorated.io/)
 (Windows 11 23H2 - 26H2). It strips and tunes a **fresh** Windows install. **Back up first**: it removes
 parts of Windows that are hard to get back. The ready-made `RGF21-OS.zip` is attached to the releases;
 read `rgf21-os/extras/Read Me - RGF21 OS.txt` before running it.

@@ -29,7 +29,7 @@ try {
     for ($i = 1; $i -le 3 -and -not $ok; $i++) {
         try {
             $wc = New-Object Net.WebClient
-            $wc.Headers.Add('User-Agent', 'RGF21-OS-Playbook/1.1.2')
+            $wc.Headers.Add('User-Agent', 'RGF21-OS-Playbook/1.1.3')
             $wc.DownloadFile($url, $tmp)
             $ok = $true
         } catch {
