@@ -1,4 +1,4 @@
-RGF21 OS 1.1.2 - everything this playbook does
+RGF21 OS 1.1.3 - everything this playbook does
 ================================================
 
 RGF21 OS turns a fresh Windows 11 install into a lean, gaming-tuned system. It runs once, in AME Wizard,

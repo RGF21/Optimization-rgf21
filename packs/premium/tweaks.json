@@ -2647,20 +2647,21 @@
     "After": "explorer",
     "Desc": "Windows 11 shows the full classic right-click menu straight away, without clicking Show more options.",
     "Info": [
-      "Creates HKCU\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32 with an empty default value.",
-      "Off deletes that key again."
+      "Creates HKCU\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32 and HKCU\\Software\\Classes\\CLSID\\{51668040-5e31-4023-bbe3-149163bd80f1}\\InprocServer32, each with an empty default value.",
+      "Off deletes both keys again.",
+      "Microsoft changes this menu between builds, so compatibility can vary."
     ],
     "Available": {
       "$ps": "[Environment]::OSVersion.Version.Build -ge 22000"
     },
     "Detect": {
-      "$ps": "$k = 'HKCU:\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32'; (Test-Path $k) -and ((Get-Item $k).GetValue('') -eq '')"
+      "$ps": "$ks = 'HKCU:\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32','HKCU:\\Software\\Classes\\CLSID\\{51668040-5e31-4023-bbe3-149163bd80f1}\\InprocServer32'; @($ks | Where-Object { (Test-Path $_) -and ((Get-Item $_).GetValue('') -eq '') }).Count -eq 2"
     },
     "Apply": {
-      "$ps": "$k = 'HKCU:\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32'; New-Item -Path $k -Force | Out-Null; Set-ItemProperty -Path $k -Name '(default)' -Value ''"
+      "$ps": "foreach ($id in '{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}','{51668040-5e31-4023-bbe3-149163bd80f1}') { $k = 'HKCU:\\Software\\Classes\\CLSID\\' + $id + '\\InprocServer32'; New-Item -Path $k -Force | Out-Null; Set-ItemProperty -Path $k -Name '(default)' -Value '' }"
     },
     "Revert": {
-      "$ps": "Remove-Item -Path 'HKCU:\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}' -Recurse -Force -ErrorAction SilentlyContinue"
+      "$ps": "foreach ($id in '{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}','{51668040-5e31-4023-bbe3-149163bd80f1}') { Remove-Item -Path ('HKCU:\\Software\\Classes\\CLSID\\' + $id) -Recurse -Force -ErrorAction SilentlyContinue }"
     }
   },
   {

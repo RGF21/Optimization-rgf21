@@ -1,4 +1,4 @@
-RGF21 OS 1.1.2 - read me
+RGF21 OS 1.1.3 - read me
 ========================
 
 What this build does
